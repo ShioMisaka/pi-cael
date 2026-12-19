@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
-import { promisify } from "node:util";
 
-const pack = async () => {
-	const { stdout } = await promisify(execFile)("npm", ["pack", "--dry-run", "--json"], { encoding: "utf8" });
-	return (JSON.parse(stdout)[0] as { files: { path: string }[] }).files.map((f) => f.path);
+// Windows' npm is a `.cmd` shim, which Node refuses to execFile directly, so the spawn must go through a shell there; POSIX resolves `npm` without one.
+const pack = () => {
+	const { stdout } = spawnSync("npm", ["pack", "--dry-run", "--json"], {
+		encoding: "utf8",
+		shell: process.platform === "win32",
+	});
+	return (JSON.parse(stdout) as { files: { path: string }[] }[])[0].files.map((f) => f.path);
 };
 
-test("pack: the npm tarball carries every entry, every src module, the schema and the docs — and nothing from test/ or scripts/", async () => {
-	const packed = await pack();
+test("pack: the npm tarball carries every entry, every src module, the schema and the docs — and nothing from test/ or scripts/", () => {
+	const packed = pack();
 	// Assertions over entries/ and schemas/settings.schema.json arrive with the tasks that create them; until then only what exists is asserted.
 	const onDisk = [
 		...readdirSync("src", { recursive: true, encoding: "utf8" })
