@@ -1,0 +1,33 @@
+{
+  "name": "pi-cael",
+  "version": "0.1.0",
+  "description": "Prompt enhance, compact tool rows and attention alerts for pi, each a separately switchable entry, plus the /cael settings panel",
+  "type": "module",
+  "license": "MIT",
+  "author": { "name": "ShioMisaka", "url": "https://github.com/ShioMisaka" },
+  "repository": { "type": "git", "url": "git+https://github.com/ShioMisaka/pi-cael.git" },
+  "bugs": "https://github.com/ShioMisaka/pi-cael/issues",
+  "homepage": "https://github.com/ShioMisaka/pi-cael#readme",
+  "engines": { "node": ">=22.19.0" },
+  "keywords": ["pi-package", "pi-extension", "settings", "panel", "pi"],
+  "files": ["entries", "src", "schemas", "README.md", "README_zh.md", "CHANGELOG.md", "LICENSE"],
+  "scripts": {
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/test.mjs",
+    "lint": "biome ci .",
+    "format": "biome check --write ."
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
+    "@types/node": "^26.0.0",
+    "proper-lockfile": "4.1.2",
+    "typescript": "^7.0.0"
+  },
+  "pi": { "extensions": [] }
+}
