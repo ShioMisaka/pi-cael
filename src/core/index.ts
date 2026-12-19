@@ -3,7 +3,44 @@
 // tasks add their sub-facades here.
 
 export { type AgentCounts, type AgentTracker, createAgentTracker } from "./agents.ts";
+export { type Lang, type Localized, localized, msgSettings, pickText, showValue } from "./i18n/index.ts";
 export { fit, type Seg, seg } from "./segments.ts";
+export {
+	bool,
+	CAEL_ROOT,
+	type Check,
+	type ConfigOf,
+	checkValue,
+	defineTable,
+	deleteLeaf,
+	FORMATS,
+	fullKey,
+	getLeaf,
+	type Issue,
+	int,
+	LEGACY_ROOT,
+	mergedLayers,
+	type Origin,
+	oneOf,
+	type PairConstraint,
+	type Range,
+	type Resolved,
+	resolveTable,
+	type Scope,
+	type ScopeFiles,
+	type SettingDef,
+	type SettingLayer,
+	type SettingsOf,
+	type SettingsPaths,
+	type SettingTable,
+	type SettingType,
+	type SettingValue,
+	scopeLayers,
+	setLeaf,
+	str,
+	text,
+} from "./settings/index.ts";
+export { type FileState, formatJson, type JsonObject, parseJson } from "./store/json-file.ts";
 export { bar, cleanName, fmtDuration, fmtTokens, glyph, ICONS, NF, statusRule } from "./text.ts";
 export {
 	type Brush,
