@@ -3,7 +3,8 @@
 // tasks add their sub-facades here.
 
 export { type AgentCounts, type AgentTracker, createAgentTracker } from "./agents.ts";
-export { type Lang, type Localized, localized, msgSettings, pickText, showValue } from "./i18n/index.ts";
+export { LANGUAGE_DEF, type Level, type NotifyPort, notify, notifyIssues, panelLanguage } from "./host/index.ts";
+export { type Lang, type Localized, localized, msgHost, msgSettings, pickText, showValue } from "./i18n/index.ts";
 export {
 	type ActionDoneMessage,
 	type ActionMessage,
