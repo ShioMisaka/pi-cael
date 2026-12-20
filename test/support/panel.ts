@@ -8,6 +8,7 @@ import {
 	int,
 	type JsonObject,
 	type Lang,
+	type Localized,
 	localized,
 	oneOf,
 	resolveTable,
@@ -17,6 +18,7 @@ import {
 	type SettingValue,
 	scopeLayers,
 	str,
+	text,
 } from "../../src/core/index.ts";
 import {
 	accentOf,
@@ -28,6 +30,7 @@ import {
 	type KeyNames,
 	type Model,
 	type Painter,
+	type Port,
 	panelFeature,
 	type Result,
 	type Span,
@@ -71,6 +74,11 @@ export const ENHANCE = defineTable({
 			default: "",
 			format: "model-ref",
 			...row("Model", "模型", "The model that enhances.", "执行增强的模型。"),
+		}),
+		text({
+			key: "systemPrompt",
+			default: "",
+			...row("Custom prompt", "自定义提示词", "Extra instructions for the enhancer.", "给增强器的额外指令。"),
 		}),
 	],
 });
@@ -410,5 +418,63 @@ export async function close(rig: PanelRig): Promise<void> {
 	}
 	await rig.pending;
 }
+
+/** A port that records instead of acting: what a task asked for, and the hints it raised. */
+export interface FakePort extends Port {
+	/** The model the task's patches build; starts as the model the task was asked on. */
+	model: Model;
+	sets: [scope: string, namespace: string, patch: Readonly<Record<string, unknown>>][];
+	clears: [scope: string, namespace: string, keys: readonly string[]][];
+	hints: [kind: string, text: Localized][];
+	actions: [target: string, action: string][];
+	reloads: number;
+	idles: number;
+}
+
+export function fakePort(model: Model): FakePort {
+	const calls: FakePort = {
+		model,
+		sets: [],
+		clears: [],
+		hints: [],
+		actions: [],
+		reloads: 0,
+		idles: 0,
+		set: async (scope, namespace, patch) => {
+			calls.sets.push([scope, namespace, patch]);
+			return { ok: true };
+		},
+		clear: async (scope, namespace, keys) => {
+			calls.clears.push([scope, namespace, keys]);
+			return { ok: true };
+		},
+		action: async (target, action) => {
+			calls.actions.push([target, action]);
+			return { id: target, requestId: "t" };
+		},
+		notify: () => undefined,
+		hint: (kind, text) => {
+			calls.hints.push([kind, text]);
+		},
+		patch: (fn) => {
+			calls.model = fn(calls.model);
+		},
+		refresh: async () => undefined,
+		reload: async () => {
+			calls.reloads += 1;
+		},
+		reloadWhenIdle: async () => {
+			calls.idles += 1;
+			calls.reloads += 1;
+		},
+		openCard: () => undefined,
+		close: () => undefined,
+	};
+	return calls;
+}
+
+export const run = async (result: Result, port: Port): Promise<void> => {
+	for (const task of result.tasks) await task(port);
+};
 
 export const widths = (lines: readonly (readonly Span[])[]): number[] => lines.map((line) => visibleWidth(plain(line)));

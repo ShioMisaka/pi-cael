@@ -2,8 +2,9 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { type Localized, pickText } from "../core/index.ts";
 import { type Env, labelled, pageModule } from "./keys.ts";
 import { msgPanel } from "./messages.ts";
-import { type Model, pageEntry, reloadCount } from "./model.ts";
+import { bodyHeight, type Model, pageEntry, reloadCount } from "./model.ts";
 import { versionLabel } from "./pages/home-view.ts";
+import { modesView } from "./pages/modes.ts";
 import type { Frame, Span } from "./ui/paint.ts";
 import { compact, fit, rule, wrap } from "./ui/text.ts";
 
@@ -14,8 +15,10 @@ export function view(model: Model, frame: Frame): readonly (readonly Span[])[] {
 	if (frame.width < 40) return narrow(frame);
 	const page = pageModule(model.page.kind);
 	const lines: (readonly Span[])[] = [title(model, frame)];
-	const body = page?.view(model, frame) ?? [];
-	lines.push(...body);
+	// An open mode — a choice, a typed value or a confirmation — takes the lower part of the body on any page.
+	const box = model.mode === undefined ? [] : modesView(model, frame);
+	const list = Math.max(1, bodyHeight(model, frame.height) - box.length);
+	lines.push(...(page?.view(model, frame) ?? []).slice(0, list), ...box);
 	lines.push([{ text: rule(frame.width), fg: "borderMuted" }]);
 	if (model.page.kind === "settings" || reloadCount(model) > 0) lines.push(legend(model, frame));
 	lines.push(...description(model, frame));
@@ -83,19 +86,30 @@ export function hintLine(model: Model, frame: Frame): readonly Span[] {
 	}
 	const env: Env = { lang: frame.lang, keys: frame.keys };
 	const parts = labelled(model, env).map((part) => part.text);
-	return [{ text: fit(parts.join(" · "), frame.width), fg: "muted" }];
+	return [{ text: fit(hintText(parts, frame.width), frame.width), fg: "muted" }];
 }
 
 /** The line under the hint on a settings page: the reset button and the file of the current scope. */
 function footer(model: Model, frame: Frame): Span[] {
-	const id = model.page.kind === "settings" ? model.page.id : "";
-	const entry = pageEntry(model);
-	const reset = `[${text(msgPanel.resetEntryHere(entry === undefined ? id : text(entry.title, frame)), frame)}]`;
+	// The reset button is the list's last row; the line under the hint only names the file of the current scope.
 	const files = `${text(msgPanel.files, frame)}: ${model.data.paths[model.scope]}`;
-	const line = compact(frame)
-		? fit(`${reset}  ${files}`, frame.width)
-		: fit(reset, frame.width - visibleWidth(files)) + files;
-	return [{ text: line, fg: "muted" }];
+	return [{ text: fit(files, frame.width), fg: "muted" }];
+}
+
+/**
+ * The hint line's text: every key when it fits, otherwise the keys nearest the end — going back is the one
+ * key a user must always see, so it is never the one dropped on a narrow terminal.
+ */
+export function hintText(parts: readonly string[], width: number): string {
+	const joined = parts.join(" · ");
+	if (visibleWidth(joined) <= width) return joined;
+	const kept: string[] = [];
+	for (const part of [...parts].reverse()) {
+		const candidate = [part, ...kept].join(" · ");
+		if (visibleWidth(candidate) > width) break;
+		kept.unshift(part);
+	}
+	return kept.join(" · ");
 }
 
 /** Below 40 columns nothing fits: every line is blank but a centred request for a wider terminal. */

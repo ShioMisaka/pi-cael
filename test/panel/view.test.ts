@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
+import { localized } from "../../src/core/index.ts";
 import { accentOf, hintLine, reloadCount, view } from "../../src/panel/index.ts";
 import { frame, plain, press, start, texts, widths } from "../support/panel.ts";
 
@@ -84,8 +85,45 @@ test("view: the settings page shows the entry's rows with value, source and defa
 	assert.match(lines[0] ?? "", /^\/cael › Prompt enhance {10,}Scope: \[User\] Project$/);
 	assert.match((lines[1] ?? "").trimEnd(), /^ {4}Enabled\s+on\s+default: on$/);
 	assert.match((lines[2] ?? "").trimEnd(), /^ {2}\* Thinking depth\s+high\s+user\s+default: low$/);
-	assert.match(
-		(lines.at(-1) ?? "").trimEnd(),
-		/^\[Reset Prompt enhance in this scope\]\s+Files: \/cael-sample\/user\/settings\.json$/,
-	);
+	assert.match((lines.at(-1) ?? "").trimEnd(), /^Files: \/cael-sample\/user\/settings\.json$/);
+	assert.match((lines[5] ?? "").trimEnd(), /^ {2}\[Reset Prompt enhance in this scope\]$/);
+});
+
+test("view: the settings page renders 80 and 40 columns in both languages with aligned columns and a fixed description and hint", () => {
+	for (const lang of ["en", "zh"] as const) {
+		for (const width of [40, 80]) {
+			for (const height of [24, 12]) {
+				const lines = view(
+					{ ...start({ user: { cael: { enhance: { thinking: "high" } } } }, "enhance"), lang },
+					frame(width, { height, lang }),
+				);
+				assert.equal(lines.length, height);
+				assert.deepEqual(
+					widths(lines),
+					Array.from({ length: height }, () => width),
+				);
+				const shown = texts(lines).map((line) => line.trimEnd());
+				assert.ok(shown.at(-1)?.startsWith(lang === "en" ? "Files: " : "文件: "));
+				assert.match(shown.at(-2) ?? "", /esc back$|返回$/);
+				// On a narrow terminal the line keeps the keys nearest the end, back above all.
+				assert.equal(shown.at(-2)?.trimEnd().split(" · ").at(-1), lang === "en" ? "esc back" : "esc 返回");
+				assert.ok(shown.some((line) => line.includes(lang === "en" ? "Thinking depth" : "思考深度")));
+			}
+		}
+	}
+});
+
+test("view: the plugin page shows its commands and its action row", () => {
+	const actions = [
+		{ id: "card", label: localized("Open card", "打开卡片") },
+		{ id: "update", label: localized("Update", "更新") },
+		{ id: "uninstall", label: localized("Uninstall", "卸载") },
+	];
+	const model = start({ overrides: { statusBar: { actions } } }, "statusBar");
+	const shown = texts(view(model, frame(80))).map((line) => line.trimEnd());
+	assert.ok(shown.some((line) => line.includes("[Open card]  [Update]  [Uninstall]")));
+	const onActions = press(press(press(press(model, "\x1b[B").model, "\x1b[B").model, "\x1b[B").model, "\x1b[B").model;
+	const described = texts(view(onActions, frame(80))).map((line) => line.trimEnd());
+	assert.equal(described.at(-4), "Commands: cael:status-bar");
+	assert.match(described.at(-2) ?? "", /left choose · right choose · enter run/);
 });

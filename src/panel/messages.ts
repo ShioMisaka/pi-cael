@@ -65,7 +65,6 @@ export const msgPanel = {
 	),
 	welcome: localized("Welcome", "欢迎"),
 	error: localized("error", "出错"),
-	starDiffers: localized("* differs from the default", "* 表示偏离默认值"),
 	resetEntryHere: (title: string): Localized =>
 		localized(`Reset ${title} in this scope`, `在当前作用域恢复 ${title} 的默认值`),
 	files: localized("Files", "文件"),
@@ -87,6 +86,87 @@ export const msgPanel = {
 	back: localized("back", "返回"),
 	open: localized("open", "打开"),
 	toggle: localized("toggle", "开关"),
+
+	// Editing (B5, B7) and reloading (B19).
+	edit: localized("edit", "编辑"),
+	run: localized("run", "执行"),
+	choose: localized("choose", "选择"),
+	save: localized("save", "保存"),
+	yes: localized("yes", "确认"),
+	cancel: localized("cancel", "取消"),
+	resetAll: localized("reset all", "全部恢复"),
+	resetHere: localized("reset here", "在当前作用域恢复"),
+	reload: localized("reload", "重载"),
+	settingBusy: (label: string): Localized => localized(`${label} …`, `${label} …`),
+	saved: (label: string, value: string): Localized =>
+		localized(`${label} set to ${value}`, `${label} 已设为 ${value}`),
+	notANumber: (raw: string): Localized => localized(`${raw} is not a whole number`, `${raw} 不是整数`),
+	outOfRange: (min: number, max: number, value: number): Localized =>
+		localized(`${value} is outside ${min}–${max}`, `${value} 超出 ${min}–${max}`),
+	invalidFormat: (hint: Localized): Localized =>
+		localized(`Not a valid value; expected ${hint.en}`, `不合法的值；应为 ${hint.zh}`),
+	textInFile: (label: string, lines: number, path: string): Localized =>
+		lines === 0
+			? localized(`${label} is empty; set it in ${path}.`, `${label} 为空；在 ${path} 里设置。`)
+			: localized(
+					`${label} holds ${lines} lines; edit ${path} to change it.`,
+					`${label} 有 ${lines} 行；到 ${path} 里修改。`,
+				),
+	confirmResetOne: (label: string, scope: string, value: string): Localized =>
+		localized(
+			`Clear ${label} in the ${scope} file? It falls back to ${value}.`,
+			`清除 ${scope} 文件里的 ${label}？它会回落到 ${value}。`,
+		),
+	confirmResetAll: (title: string, scope: string): Localized =>
+		localized(`Clear every ${title} key in the ${scope} file?`, `清除 ${scope} 文件里 ${title} 的全部键？`),
+	textLoss: (label: string, lines: number): Localized =>
+		localized(`${label} holds ${lines} lines; they will be lost.`, `${label} 有 ${lines} 行；它们会丢失。`),
+	cleared: (label: string): Localized => localized(`${label} cleared`, `${label} 已清除`),
+	clearedAll: (title: string, count: number): Localized =>
+		localized(`${title}: ${count} keys cleared`, `${title}：已清除 ${count} 个键`),
+	running: (label: string): Localized => localized(`${label} …`, `${label} …`),
+	ran: (label: string): Localized => localized(`${label} done`, `${label} 完成`),
+	noAnswer: (title: string): Localized => localized(`${title} did not answer.`, `${title} 没有应答。`),
+	readOnlyFirst: (path: string): Localized => localized(`Read-only until ${path} is fixed.`, `${path} 修好之前只读。`),
+	reloadQuestion: localized("Reload pi now?", "现在重载 pi？"),
+	reloadConsequences: [
+		localized(
+			"pi reloads every extension, keybinding and context file.",
+			"pi 会重新加载所有扩展、键位和上下文文件。",
+		),
+		localized("A prompt enhancement in progress is cancelled.", "进行中的提示词增强会被取消。"),
+		localized("In-memory state such as the tps history is lost.", "各组件在内存里的状态（如 tps 历史）会丢。"),
+	],
+	reloadBusy: localized(
+		"The agent is running; the reload happens after this run.",
+		"agent 正在运行；本轮结束后自动重载。",
+	),
+	reloadingAfterRun: localized("Reloading after this run", "本轮结束后重载"),
+	commands: (names: string): Localized => localized(`Commands: ${names}`, `命令：${names}`),
+
+	// The description area of a setting (B4).
+	originFile: (scope: string): Localized => localized(`It comes from the ${scope} file.`, `它来自 ${scope} 文件。`),
+	notSetHere: (scope: string): Localized =>
+		localized(
+			`Not set in the ${scope} file; editing it adds an override there.`,
+			`${scope} 文件里没有这一项；改它就是在该文件里新增覆盖。`,
+		),
+	overridden: localized(
+		"It comes from the Project file, so clearing it in User has no effect. Press Tab to switch to Project.",
+		"它来自项目文件，在用户作用域清除它没有用。按 Tab 切到项目作用域。",
+	),
+	legacyOrigin: (key: string): Localized =>
+		localized(`This value comes from the legacy key piPrism.${key}.`, `这个值来自旧键 piPrism.${key}。`),
+	setInProject: localized("set in Project scope", "来自项目作用域"),
+
+	notAnOption: (raw: string): Localized => localized(`${raw} is not one of the options`, `${raw} 不在可选项里`),
+	defaultValueIs: localized("That is the default.", "那就是默认值。"),
+	starDiffers: localized("* differs from the default", "* 表示偏离默认值"),
+	userOnlyRow: localized("This setting lives in the user file only.", "这项设置只存在于用户文件。"),
+	actionsHere: localized("The entry's own actions.", "这个条目自己的操作。"),
+	legacyValue: localized("That value comes from a legacy key.", "那个值来自旧键。"),
+	typeHint: localized("Type; Backspace erases", "输入；退格删除"),
+	enterSave: localized("Enter saves, Left and Right step, Esc cancels", "回车保存，左右步进，Esc 取消"),
 
 	// Operation feedback in the hint line.
 	toggling: (title: string, next: string): Localized => localized(`${title}: ${next} …`, `${title}：${next} …`),

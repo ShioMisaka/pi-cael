@@ -49,17 +49,20 @@ export {
 	type Scope,
 	type Task,
 } from "./model.ts";
+export { editTasks, fallTo, fallToText, inScopeFile, resetTasks, scopeLabel } from "./pages/edits.ts";
 export { HOME, homeRows, matchesSearch, toggleTasks } from "./pages/home.ts";
 export { describe as describeHome, homeView, versionLabel } from "./pages/home-view.ts";
+export { MODE, modesView, openEdit, pairViolation, validate } from "./pages/modes.ts";
 export {
-	displayValue,
-	effectiveValue,
+	actionsOf,
+	confirmResetAll,
+	confirmResetOne,
 	SETTINGS,
 	type SettingsRow,
 	settingsRows,
-	settingsView,
-	takesLine,
 } from "./pages/settings.ts";
+export { describe as describeSettings, settingsView } from "./pages/settings-view.ts";
+export { displayValue, effectiveValue, lineCount, rowTakes, takesLine } from "./pages/values.ts";
 export { PANEL_TABLE, type PanelConfig } from "./settings.ts";
 export { accentOf, type Frame, type Mark, type Painter, paint, painterOf, type Span, spans } from "./ui/paint.ts";
 export { compact, fit, rule, wrap } from "./ui/text.ts";

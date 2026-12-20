@@ -49,7 +49,7 @@ export interface Port {
 /** An edit or a confirmation in progress; while one is open only its own keys act. */
 export type Mode =
 	| { readonly kind: "choose"; readonly key: string; readonly cursor: number }
-	| { readonly kind: "int"; readonly key: string; readonly buffer: string }
+	| { readonly kind: "int"; readonly key: string; readonly buffer: string; readonly typed: boolean }
 	| { readonly kind: "str"; readonly key: string; readonly buffer: string }
 	| { readonly kind: "confirm"; readonly lines: readonly Localized[]; readonly yes: readonly Task[] };
 

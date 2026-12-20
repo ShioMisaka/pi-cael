@@ -26,8 +26,9 @@ async function press(rig: PanelRig, key: string, downs = 0): Promise<void> {
 	for (let i = 0; i < 200; i += 1) {
 		await new Promise<void>((resolve) => setTimeout(resolve, 5));
 		rig.timers.tick(1000);
-		const hint = current(rig)?.model.hint?.text.en;
-		if (hint !== undefined && hint !== before && rig.timers.pending() === 0) return;
+		// The busy hint comes at once; the test waits for the one that reports the outcome.
+		const hint = current(rig)?.model.hint;
+		if (hint !== undefined && hint.kind !== "busy" && hint.text.en !== before && rig.timers.pending() === 0) return;
 	}
 	assert.fail("the press never settled");
 }

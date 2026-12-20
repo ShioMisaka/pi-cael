@@ -1,22 +1,17 @@
-import { visibleWidth } from "@earendil-works/pi-tui";
-import {
-	getLeaf,
-	type Lang,
-	type Localized,
-	pickText,
-	type SettingDef,
-	type SettingValue,
-	showValue,
-} from "../../core/index.ts";
-import { type Binding, registerPage } from "../keys.ts";
+import { type Localized, pickText, type SettingDef } from "../../core/index.ts";
+import { type Binding, cursorOf, type Result, registerPage } from "../keys.ts";
 import { msgPanel } from "../messages.ts";
-import { bodyHeight, type Entry, type Model, pageEntry } from "../model.ts";
-import { type Frame, type Mark, type Span, spans } from "../ui/paint.ts";
-import { compact, fit } from "../ui/text.ts";
-import { windowStart } from "./home.ts";
+import { type Entry, type Model, pageEntry } from "../model.ts";
+import { fallTo, fallToText, inScopeFile, resetTasks, scopeLabel } from "./edits.ts";
+import { openEdit } from "./modes.ts";
+import { describe, legendText, settingsView } from "./settings-view.ts";
+import { displayValue, lineCount } from "./values.ts";
 
-/** The rows of a settings page: one per setting, in the table's order. */
-export type SettingsRow = { readonly kind: "setting"; readonly key: string; readonly def: SettingDef };
+/** The rows of a settings page: one per setting, then the action row when the entry has actions, then the reset. */
+export type SettingsRow =
+	| { readonly kind: "setting"; readonly key: string; readonly def: SettingDef }
+	| { readonly kind: "actions" }
+	| { readonly kind: "reset" };
 
 const matchesRow = (def: SettingDef, search: string): boolean => {
 	const query = search.toLowerCase();
@@ -28,117 +23,147 @@ const matchesRow = (def: SettingDef, search: string): boolean => {
 	);
 };
 
+/** The actions an entry exposes on its page: what its descriptor declares (a plugin's operations join in Task 5). */
+export const actionsOf = (entry: Entry | undefined): readonly { readonly id: string; readonly label: Localized }[] =>
+	entry?.actions ?? [];
+
 export function settingsRows(model: Model, entry: Entry | undefined): readonly SettingsRow[] {
 	if (entry?.table === undefined) return [];
-	return entry.table.settings
+	const rows: SettingsRow[] = entry.table.settings
 		.filter((def) => matchesRow(def, model.search))
-		.map((def) => ({ kind: "setting", key: def.key, def }));
+		.map((def) => ({ kind: "setting" as const, key: def.key, def }));
+	// A search narrows to settings; the action row waits until the list is whole again.
+	if (model.search === "" && actionsOf(entry).length > 0) rows.push({ kind: "actions" });
+	rows.push({ kind: "reset" });
+	return rows;
 }
 
-/** The effective value of one leaf, as the row and the description show it. */
-export function effectiveValue(entry: Entry, def: SettingDef): SettingValue | undefined {
-	if (entry.resolved === undefined) return def.default;
-	const value = getLeaf(entry.resolved.values, def.key);
-	return typeof value === "boolean" || typeof value === "number" || typeof value === "string" ? value : def.default;
-}
+const actionKey = (id: string): string => `actions:${id}`;
 
-/** A value as text: booleans as on and off, an empty string as none, numbers and the rest as JSON. */
-export function displayValue(def: SettingDef, value: SettingValue | undefined, lang: Lang): string {
-	if (value === undefined) return "";
-	if (def.type === "boolean") return pickText(value === true ? msgPanel.on : msgPanel.off, lang);
-	if ((def.type === "string" || def.type === "text") && value === "") return pickText(msgPanel.none, lang);
-	// A string stands as itself; quotes would make an option look like a literal.
-	return typeof value === "string" ? value : showValue(value);
-}
+/** Which of the action row's actions is chosen; left and right move it (decision 17). */
+export const actionAt = (model: Model, entry: Entry): number => model.cursors[actionKey(entry.id)] ?? 0;
 
-function rowLine(entry: Entry, row: SettingsRow, selected: boolean, frame: Frame): readonly Span[] {
-	const { width } = frame;
-	const t = (message: Localized): string => pickText(message, frame.lang);
-	const { def } = row;
-	const value = effectiveValue(entry, def);
-	const shown = displayValue(def, value, frame.lang);
-	const origin = entry.resolved?.origins[def.key];
-	const star = value !== def.default;
-	const base = selected ? { bg: "selectedBg" as const } : {};
-	const marks: Mark[] = [];
-	if (star) marks.push({ col: 2, len: 1, fg: frame.accent });
-	let line: string;
-	if (compact(frame)) {
-		const room = Math.max(0, width - 4 - 10);
-		line = fit(`  ${star ? "*" : " "} ${fit(t(def.label), room)}${fit(shown, 10, "right")}`, width);
-	} else {
-		const source =
-			origin?.kind === "set" ? t(origin.scope === "user" ? msgPanel.userScope : msgPanel.projectScope) : "";
-		line = fit(
-			`  ${star ? "*" : " "} ${fit(t(def.label), 20)}${fit(shown, 16)}${fit(source, 10)}${t(msgPanel.defaultValue)}: ${displayValue(def, def.default, frame.lang)}`,
-			width,
-		);
-		marks.push(
-			{ col: 24, len: visibleWidth(shown), fg: "text" },
-			{ col: 40, len: visibleWidth(source), fg: "muted" },
-		);
-	}
-	return spans(line, marks, base);
-}
+const stepAction = (model: Model, entry: Entry, delta: number): Model => {
+	const count = actionsOf(entry).length;
+	if (count === 0) return model;
+	const at = (actionAt(model, entry) + delta + count) % count;
+	return { ...model, cursors: { ...model.cursors, [actionKey(entry.id)]: at } };
+};
 
-/** The range, the options or the format a row takes, with its default — the part of the description every row shows. */
-export function takesLine(def: SettingDef): Localized {
-	const detail = {
-		en:
-			def.range !== undefined
-				? `${msgPanel.range.en} ${def.range.min}–${def.range.max} ${msgPanel.step.en} ${def.range.step}`
-				: def.options !== undefined
-					? def.options.join(" · ")
-					: "",
-		zh:
-			def.range !== undefined
-				? `${msgPanel.range.zh} ${def.range.min}–${def.range.max} ${msgPanel.step.zh} ${def.range.step}`
-				: def.options !== undefined
-					? def.options.join(" · ")
-					: "",
+export const rowAt = (model: Model): SettingsRow | undefined => {
+	const entry = pageEntry(model);
+	return entry === undefined ? undefined : settingsRows(model, entry)[cursorOf(model)];
+};
+
+const is =
+	(...kinds: readonly SettingsRow["kind"][]) =>
+	(model: Model): boolean => {
+		const kind = rowAt(model)?.kind;
+		return kind !== undefined && kinds.includes(kind);
 	};
-	const suffix = (text: string): string => (text === "" ? "" : ` ${text}`);
+
+function runAction(model: Model): Result {
+	const entry = pageEntry(model);
+	if (entry === undefined) return { model, tasks: [] };
+	const action = actionsOf(entry)[actionAt(model, entry)];
+	if (action === undefined) return { model, tasks: [] };
+	const label = pickText(action.label, model.lang);
+	const title = pickText(entry.title, model.lang);
 	return {
-		en: `${msgPanel.defaultValue.en}: ${displayValue(def, def.default, "en")}${suffix(detail.en)}`,
-		zh: `${msgPanel.defaultValue.zh}: ${displayValue(def, def.default, "zh")}${suffix(detail.zh)}`,
+		model,
+		tasks: [
+			async (port) => {
+				port.hint("busy", msgPanel.running(label));
+				const done = await port.action(entry.id, action.id, {});
+				// An entry that never answers is a failure; one that answers without a status simply did it.
+				const hint =
+					done === undefined
+						? { kind: "fail" as const, text: msgPanel.noAnswer(title) }
+						: done.status === undefined
+							? { kind: "ok" as const, text: msgPanel.ran(label) }
+							: { kind: "ok" as const, text: done.status };
+				port.patch((m) => ({ ...m, hint }));
+			},
+		],
 	};
 }
 
-export function settingsView(model: Model, frame: Frame): readonly (readonly Span[])[] {
-	const entry = pageEntry(model);
-	const body = bodyHeight(model, frame.height);
-	const blank: readonly Span[] = [{ text: " ".repeat(frame.width) }];
-	if (entry === undefined) return Array.from({ length: body }, () => blank);
-	const rows = settingsRows(model, entry);
-	const cursor = Math.min(model.cursors[`settings:${entry.id}`] ?? 0, Math.max(0, rows.length - 1));
-	const start = windowStart(cursor, rows.length, body);
-	const lines = rows.slice(start, start + body).map((row, at) => rowLine(entry, row, start + at === cursor, frame));
-	while (lines.length < body) lines.push(blank);
-	return lines;
+/** Ctrl+R on a setting: the confirmation names the value the setting falls back to before anything is cleared (B7). */
+export function confirmResetOne(model: Model, entry: Entry, def: SettingDef): Model {
+	const label = pickText(def.label, model.lang);
+	const fallback = fallTo(model, entry, def);
+	const lines = [
+		msgPanel.confirmResetOne(label, scopeLabel(model), displayValue(def, fallback.value, model.lang)),
+		fallToText(model, fallback.origin),
+	];
+	return { ...model, mode: { kind: "confirm", lines, yes: resetTasks(model, entry, [def.key], label) } };
 }
 
-export function describe(model: Model, frame: Frame): readonly Localized[] {
-	const entry = pageEntry(model);
-	if (entry?.table === undefined) {
-		return [msgPanel.silent(pickText(entry?.title ?? msgPanel.about, frame.lang)), msgPanel.silentReasons];
+/** Enter on the reset row: every key of the entry in the current scope, after a confirmation that names a text that is lost. */
+export function confirmResetAll(model: Model, entry: Entry): Model {
+	const title = pickText(entry.title, model.lang);
+	const lines = [msgPanel.confirmResetAll(title, scopeLabel(model))];
+	for (const def of entry.table?.settings ?? []) {
+		if (def.type !== "text") continue;
+		const count = lineCount(inScopeFile(model, model.scope, entry, def));
+		if (count > 0) lines.push(msgPanel.textLoss(pickText(def.label, model.lang), count));
 	}
-	const rows = settingsRows(model, entry);
-	const row = rows[Math.min(model.cursors[`settings:${entry.id}`] ?? 0, rows.length - 1)];
-	if (row === undefined) return [];
-	return [row.def.description, takesLine(row.def)];
+	const keys = (entry.table?.settings ?? []).map((def) => def.key);
+	return { ...model, mode: { kind: "confirm", lines, yes: resetTasks(model, entry, keys, title) } };
 }
 
-export const SETTINGS: readonly Binding[] = [];
+export const SETTINGS: readonly Binding[] = [
+	{ key: "left", label: msgPanel.choose, when: is("actions"), run: (model) => step(model, -1) },
+	{ key: "right", label: msgPanel.choose, when: is("actions"), run: (model) => step(model, 1) },
+	{ key: "enter", label: msgPanel.run, when: is("actions"), run: runAction },
+	{
+		key: "enter",
+		label: msgPanel.edit,
+		when: is("setting"),
+		run: (model) => {
+			const entry = pageEntry(model);
+			const row = rowAt(model);
+			return entry !== undefined && row?.kind === "setting" ? openEdit(model, entry, row.def) : { model, tasks: [] };
+		},
+	},
+	{
+		key: "enter",
+		label: msgPanel.resetAll,
+		when: is("reset"),
+		run: (model) => {
+			const entry = pageEntry(model);
+			return entry === undefined ? { model, tasks: [] } : { model: confirmResetAll(model, entry), tasks: [] };
+		},
+	},
+	{
+		key: "ctrl+r",
+		label: msgPanel.resetHere,
+		when: is("setting"),
+		run: (model) => {
+			const entry = pageEntry(model);
+			const row = rowAt(model);
+			if (entry === undefined || row?.kind !== "setting") return { model, tasks: [] };
+			return { model: confirmResetOne(model, entry, row.def), tasks: [] };
+		},
+	},
+];
+
+const step = (model: Model, delta: number): Result => {
+	const entry = pageEntry(model);
+	return entry === undefined ? { model, tasks: [] } : { model: stepAction(model, entry, delta), tasks: [] };
+};
 
 registerPage("settings", {
 	bindings: SETTINGS,
 	rows: (model) => settingsRows(model, pageEntry(model)).length,
 	view: settingsView,
 	describe,
+	legend: legendText,
 	locate: (model, key) => {
 		const entry = pageEntry(model);
-		return entry === undefined
-			? -1
-			: settingsRows({ ...model, search: "" }, entry).findIndex((row) => row.key === key);
+		if (entry === undefined) return -1;
+		return settingsRows({ ...model, search: "" }, entry).findIndex(
+			(row) => row.kind === "setting" && row.key === key,
+		);
 	},
 });

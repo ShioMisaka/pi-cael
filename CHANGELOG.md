@@ -5,6 +5,8 @@
 ### Added
 
 - The `/cael` settings panel: home page with search, per-entry switch, the settings page of every component or plugin that answers the protocol, and the About page. `/cael <id>` opens one entry directly. An unparsable settings file opens it read-only and names the file.
+- Editing in the panel: a boolean flips on Enter, an enum is chosen from a list, a number steps by its declared step or is typed and checked against its range and pair constraints, a string is typed with its format checked, and a multi-line text points at its file. `Ctrl+R` clears a setting in the current scope after a confirmation that names the value it falls back to; the last row of a page resets the whole entry.
+- `Ctrl+L` reloads pi after listing the consequences, and asks to reload after the run while an agent is working. An entry's own actions, such as the sound previews, are a row of buttons on its page.
 - `cael.panel.welcomeShown` — set once the one-time welcome page has been seen, user scope only.
 - `cael.panel.language` — the language of Cael's notifications and the settings panel (`en` or `zh`), user scope only.
 

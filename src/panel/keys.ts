@@ -2,7 +2,7 @@ import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { isKeyRelease, type Keybinding, matchesKey, parseKey } from "@earendil-works/pi-tui";
 import { type Lang, type Localized, pickText } from "../core/index.ts";
 import { msgPanel } from "./messages.ts";
-import { bodyHeight, cursorKey, type Model, type Page, type Task } from "./model.ts";
+import { bodyHeight, cursorKey, type Model, type Page, reloadCount, type Task } from "./model.ts";
 import type { Frame, Span } from "./ui/paint.ts";
 
 /** The two calls the panel makes on pi's keybinding manager, so a test can hand in names without a TUI. */
@@ -241,5 +241,25 @@ export const GLOBAL: readonly Binding[] = [
 		run: (model) => ({ model: { ...model, search: model.search.slice(0, -1) }, tasks: [] }),
 	},
 	{ key: "tab", label: msgPanel.scopeKey, when: () => true, run: (model) => ({ model: flipScope(model), tasks: [] }) },
+	{
+		key: "ctrl+l",
+		label: msgPanel.reload,
+		when: (model) => model.mode === undefined && reloadCount(model) > 0,
+		run: (model) => ({ model: confirmReload(model), tasks: [] }),
+	},
 	{ key: "tui.select.cancel", label: msgPanel.back, when: () => true, run: (model) => back(model) },
 ];
+
+/** The reload confirmation: the consequences first, and a running agent turns "now" into "after this run" (B19). */
+function confirmReload(model: Model): Model {
+	const busy = model.data.busy;
+	const lines = [msgPanel.reloadQuestion, ...msgPanel.reloadConsequences, ...(busy ? [msgPanel.reloadBusy] : [])];
+	return {
+		...model,
+		mode: {
+			kind: "confirm",
+			lines,
+			yes: [(port) => (busy ? port.reloadWhenIdle() : port.reload())],
+		},
+	};
+}
