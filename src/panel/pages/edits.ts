@@ -29,7 +29,6 @@ const readOnlyHint = (model: Model): Localized => {
  * result — unless the refresh raised an outside change, which keeps the line (B9, B17).
  */
 async function perform(
-	model: Model,
 	port: Port,
 	keys: readonly string[],
 	write: () => Promise<WriteResult>,
@@ -56,7 +55,6 @@ export function editTasks(model: Model, entry: Entry, def: SettingDef, value: Se
 	return [
 		(port) =>
 			perform(
-				model,
 				port,
 				[fullKey(entry.id, def.key)],
 				() => port.set(model.scope, entry.id, patch),
@@ -74,7 +72,6 @@ export function resetTasks(model: Model, entry: Entry, keys: readonly string[], 
 	return [
 		(port) =>
 			perform(
-				model,
 				port,
 				keys.map((key) => fullKey(entry.id, key)),
 				() => port.clear(model.scope, entry.id, keys),

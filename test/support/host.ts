@@ -2,8 +2,22 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
-import type { ExtensionAPI, ExtensionContext, ToolRendererResolver } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+	ToolRendererResolver,
+	ToolRenderers,
+} from "@earendil-works/pi-coding-agent";
 import { type Bus, busOf, type SettingsPaths, settingsPaths, type Timers } from "../../src/core/index.ts";
+
+/** The model fields the enhance flow reads; a structural subset of pi's `Model`, so tests pass plain objects. */
+export interface RigModel {
+	provider: string;
+	id: string;
+	name?: string;
+	reasoning?: boolean;
+	thinkingLevelMap?: Partial<Record<string, string | null>>;
+}
 
 /** The context members the host reads, held mutable so a test can flip trust or the cwd between firings. */
 export interface RigContext {
@@ -11,9 +25,32 @@ export interface RigContext {
 	cwd: string;
 	trusted: boolean;
 	sessionName: string | undefined;
+	sessionId: string;
+	/** The session's message entries, newest last, as `getBranch()` serves them. */
+	branch: unknown[];
+	model: RigModel | undefined;
+	thinkingLevel: string | undefined;
 	isProjectTrusted(): boolean;
-	sessionManager: { getSessionName(): string | undefined };
-	ui: { notify(message: string, level?: string): void };
+	sessionManager: {
+		getSessionName(): string | undefined;
+		getSessionId(): string;
+		getBranch(): unknown[];
+	};
+	modelRegistry: {
+		getAll(): RigModel[];
+		find(provider: string, modelId: string): RigModel | undefined;
+		streamSimple(model: unknown, context: unknown, options?: unknown): { result(): Promise<unknown> };
+	};
+	ui: {
+		notify(message: string, level?: string): void;
+		setTitle(title: string): void;
+		setWorkingMessage(message?: string): void;
+		getEditorText(): string;
+		setEditorText(text: string): void;
+		setEditorComponent(factory: unknown): void;
+		getEditorComponent(): unknown;
+		setWidget(key: string, content: unknown, options?: unknown): void;
+	};
 }
 
 /**
@@ -90,6 +127,28 @@ export interface Rig {
 	readonly shortcuts: Map<string, { description?: string; handler: (ctx: ExtensionContext) => Promise<void> | void }>;
 	readonly renderers: ToolRendererResolver[];
 	readonly timers: ManualTimers;
+	/** Every `ctx.ui.setTitle` argument, so a test reads the title history instead of a terminal. */
+	readonly titles: string[];
+	/** Every `ctx.ui.setWorkingMessage` call, `undefined` when pi's own status came back. */
+	readonly workingMessages: (string | undefined)[];
+	/** The editor draft plus the write list: `text` is the user's typing, `writes` what the flow set. */
+	readonly editor: { text: string; writes: string[] };
+	/** The last factory handed to `setEditorComponent`, `undefined` when pi's own editor is back. */
+	readonly editorFactory: { current: unknown };
+	/** The widget pi would be showing, keyed as `setWidget` keyed it; `undefined` content removes. */
+	readonly widgets: Map<string, unknown>;
+	readonly widgetOptions: Record<string, unknown>;
+	/** The model catalogue `ctx.modelRegistry.getAll()` serves; a test mutates the array in place. */
+	readonly models: RigModel[];
+	/** What the registry's `streamSimple().result()` resolves to; a test replaces it to script a reply. */
+	streamReply: unknown;
+	/** The current model, mirrored onto `ctx.model`. */
+	get model(): RigModel | undefined;
+	set model(value: RigModel | undefined);
+	/** Runs the registered tool-renderer resolvers the way pi would, `next()` ending at `base`. */
+	resolve(toolName: string, base?: ToolRenderers): ToolRenderers | undefined;
+	/** Renders a widget the way pi does: the factory gets (tui, theme), then the component gets a width. */
+	renderWidget(key: string, width: number): string[];
 	settings: unknown;
 	fire(event: string, payload?: unknown): Promise<void>;
 	command(name: string, args?: string): Promise<void>;
@@ -132,17 +191,71 @@ export function createRig(
 	>();
 	const renderers: ToolRendererResolver[] = [];
 	const toasts: [string, string][] = [];
+	const titles: string[] = [];
+	const workingMessages: (string | undefined)[] = [];
+	const widgets = new Map<string, unknown>();
+	const widgetOptions: Record<string, unknown> = {};
+	const editorFactory = { current: undefined as unknown };
+	const editorComponent = { current: undefined as unknown };
+	const editor = { text: "", writes: [] as string[] };
+	const models: RigModel[] = [];
+	let streamReply: unknown = { stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] };
+	/** The least an editor needs from the app to be built and drawn: a frame colour and no key that matches. */
+	const editorTheme = { borderColor: (text: string) => text, selectList: {} };
+	const keybindings = { matches: () => false };
+	const tui = { terminal: { rows: 30, columns: 100 }, requestRender: () => {} };
 
 	const ctx: RigContext = {
 		mode: options?.mode ?? "tui",
 		cwd: dir,
 		trusted: options?.trusted ?? false,
 		sessionName: undefined,
+		sessionId: "s1",
+		branch: [],
+		model: undefined,
+		thinkingLevel: undefined,
 		isProjectTrusted: () => ctx.trusted,
-		sessionManager: { getSessionName: () => ctx.sessionName },
+		sessionManager: {
+			getSessionName: () => ctx.sessionName,
+			getSessionId: () => ctx.sessionId,
+			getBranch: () => ctx.branch,
+		},
+		modelRegistry: {
+			getAll: () => models,
+			find: (provider, modelId) => models.find((m) => m.provider === provider && m.id === modelId),
+			// The flow reads only `.result()` off the stream, so a resolved value is all the registry needs.
+			streamSimple: () => ({ result: async () => streamReply }),
+		},
 		ui: {
 			notify: (message, level) => {
 				toasts.push([message, level ?? "info"]);
+			},
+			setTitle: (title) => {
+				titles.push(title);
+			},
+			setWorkingMessage: (message) => {
+				workingMessages.push(message);
+			},
+			getEditorText: () => editor.text,
+			// Only the flow's own writes are recorded; assigning `editor.text` stands for the user typing.
+			setEditorText: (text) => {
+				editor.text = text;
+				editor.writes.push(text);
+			},
+			// pi's contract: the factory yields the component at once; undefined puts pi's default editor back.
+			setEditorComponent: (factory) => {
+				editorFactory.current = factory;
+				editorComponent.current =
+					typeof factory === "function"
+						? (factory as (t: unknown, th: unknown, k: unknown) => unknown)(tui, editorTheme, keybindings)
+						: undefined;
+			},
+			getEditorComponent: () => editorFactory.current,
+			setWidget: (key, content, widgetSettings) => {
+				// pi's contract: content undefined clears the widget, so the map mirrors what pi would show.
+				if (content === undefined) widgets.delete(key);
+				else widgets.set(key, content);
+				if (widgetSettings !== undefined) widgetOptions[key] = widgetSettings;
 			},
 		},
 	};
@@ -212,6 +325,14 @@ export function createRig(
 		}
 	};
 
+	// pi walks the resolver list handing each a `next()` for the rest; the chain ends at the base pair
+	// (or nothing), exactly the contract `registerToolRenderer` documents.
+	const resolve = (toolName: string, base?: ToolRenderers): ToolRenderers | undefined => {
+		const walk = (index: number): ToolRenderers | undefined =>
+			index >= renderers.length ? base : renderers[index]!(toolName, () => walk(index + 1));
+		return walk(0);
+	};
+
 	return {
 		dir,
 		paths,
@@ -224,6 +345,33 @@ export function createRig(
 		shortcuts,
 		renderers,
 		timers: new ManualTimers(),
+		titles,
+		workingMessages,
+		editor,
+		editorFactory,
+		widgets,
+		widgetOptions,
+		models,
+		get streamReply() {
+			return streamReply;
+		},
+		set streamReply(value) {
+			streamReply = value;
+		},
+		get model() {
+			return ctx.model;
+		},
+		set model(value: RigModel | undefined) {
+			ctx.model = value;
+		},
+		resolve,
+		renderWidget: (key, width) => {
+			const factory = widgets.get(key) as
+				| ((t: unknown, theme: unknown) => { render(w: number): string[] })
+				| undefined;
+			if (!factory) throw new Error(`no widget named ${key}`);
+			return factory(tui, themeFake).render(width);
+		},
 		get settings() {
 			return settingsValue;
 		},
@@ -245,3 +393,11 @@ export function createRig(
 		writeProject: (root) => write(paths.project, root),
 	};
 }
+
+/** A stand-in theme for rendering widgets: every colour passes through untouched, as the rig's tests never assert paint. */
+const themeFake = {
+	appearance: "dark",
+	fg: (_c: unknown, text: string) => text,
+	bg: (_c: unknown, text: string) => text,
+	bold: (text: string) => text,
+};

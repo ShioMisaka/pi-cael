@@ -53,6 +53,9 @@
   },
   "pi": {
     "extensions": [
+      "./entries/attention.ts",
+      "./entries/display.ts",
+      "./entries/enhance.ts",
       "./entries/panel.ts"
     ]
   }

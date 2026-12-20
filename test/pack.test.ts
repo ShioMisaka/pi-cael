@@ -22,6 +22,9 @@ test("pack: the npm tarball carries every entry, every src module, the schema an
 		...readdirSync("src", { recursive: true, encoding: "utf8" })
 			.filter((p) => p.endsWith(".ts"))
 			.map((p) => `src/${p.split(sep).join("/")}`),
+		...readdirSync("entries", { encoding: "utf8" })
+			.filter((p) => p.endsWith(".ts"))
+			.map((p) => `entries/${p}`),
 		"README.md",
 		"README_zh.md",
 		"CHANGELOG.md",

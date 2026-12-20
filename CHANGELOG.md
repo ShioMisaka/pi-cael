@@ -4,6 +4,9 @@
 
 ### Added
 
+- The attention alerts component as its own entry: the same synthesised sounds and title dots as the old status bar, driven by `cael.attention.*` with the old `piPrism.attention.*` keys as fallback, and four actions (three sound previews and clearing the dot) for the panel.
+- The compact tool rows component as its own entry: pi's eight built-in tools render as one compact row each, driven by `cael.display.*` with the old `piPrism.display.*` and `piPrism.icons` keys as fallback, and a new `cael.display.enabled` that hands every row back to pi at once when turned off.
+- The prompt enhance component as its own entry: Alt+E and /enhance rewrite the editor draft as a clearer prompt, driven by `cael.enhance.*` with the old `piPrism.enhance.*` keys as fallback; `cael.enhance.enabled` is the one setting that needs a /reload.
 - The `/cael` settings panel: home page with search, per-entry switch, the settings page of every component or plugin that answers the protocol, and the About page. `/cael <id>` opens one entry directly. An unparsable settings file opens it read-only and names the file.
 - Editing in the panel: a boolean flips on Enter, an enum is chosen from a list, a number steps by its declared step or is typed and checked against its range and pair constraints, a string is typed with its format checked, and a multi-line text points at its file. `Ctrl+R` clears a setting in the current scope after a confirmation that names the value it falls back to; the last row of a page resets the whole entry.
 - `Ctrl+L` reloads pi after listing the consequences, and asks to reload after the run while an agent is working. An entry's own actions, such as the sound previews, are a row of buttons on its page.
