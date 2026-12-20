@@ -148,9 +148,10 @@ test("plugins: uninstalling keeps the settings, and a failed operation names the
 		fake.result = { outcome: "failed", detail: "Error: Path does not exist: /x" };
 	});
 	assert.deepEqual(port.runs, [["remove", STATUS_BAR_SOURCE]]);
+	// The command is one pi can run: the whole address, not the short name a row shows.
 	assert.equal(
 		port.model.hint?.text.en,
-		"Failed: Error: Path does not exist: /x. Run it by hand: pi remove pi-cael-status-bar",
+		`Failed: Error: Path does not exist: /x. Run it by hand: pi remove ${STATUS_BAR_SOURCE}`,
 	);
 	assert.equal(port.model.mode, undefined);
 	// The files were never touched: the setting the page showed is still there.

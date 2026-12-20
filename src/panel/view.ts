@@ -10,21 +10,45 @@ import { compact, fit, rule, wrap } from "./ui/text.ts";
 
 const text = (message: Localized, frame: Frame): string => pickText(message, frame.lang);
 
-/** The whole frame: title, the page's body, a rule, the legend where there is one, the description, the hint and a footer. */
+/**
+ * The whole frame: title, the page's body, a rule, the legend where there is one, the description, the
+ * hint and a footer — exactly the terminal's height. On a terminal shorter than that chrome the
+ * description goes first, then the legend, then the footer; the title, one list row, the rule and the
+ * hint always stay.
+ */
 export function view(model: Model, frame: Frame): readonly (readonly Span[])[] {
 	if (frame.width < 40) return narrow(frame);
 	const page = pageModule(model.page.kind);
-	const lines: (readonly Span[])[] = [title(model, frame)];
-	// An open mode — a choice, a typed value or a confirmation — takes the lower part of the body on any page.
-	const box = model.mode === undefined ? [] : modesView(model, frame);
-	const list = Math.max(1, bodyHeight(model, frame.height) - box.length);
-	lines.push(...(page?.view(model, frame) ?? []).slice(0, list), ...box);
-	lines.push([{ text: rule(frame.width), fg: "borderMuted" }]);
-	if (model.page.kind === "settings" || reloadCount(model) > 0) lines.push(legend(model, frame));
-	lines.push(...description(model, frame));
-	lines.push(hintLine(model, frame));
-	if (model.page.kind === "settings") lines.push(footer(model, frame));
-	return lines;
+	// An open mode — a choice, a typed value or a confirmation — takes the lower part of the body on any
+	// page, but never all of it: the list keeps one row.
+	const body = bodyHeight(model, frame.height);
+	const box = model.mode === undefined ? [] : modesView(model, frame).slice(0, Math.max(0, body - 1));
+	const lines: (readonly Span[])[] = [
+		title(model, frame),
+		...(page?.view(model, frame) ?? []).slice(0, body - box.length),
+		...box,
+	];
+	const legendLines = model.page.kind === "settings" || reloadCount(model) > 0 ? [legend(model, frame)] : [];
+	const footerLines = model.page.kind === "settings" ? [footer(model, frame)] : [];
+	const described = description(model, frame);
+	let over = lines.length + 2 + legendLines.length + described.length + footerLines.length - frame.height;
+	// Drops lines from the end of a part while any are over, and reports what is left to drop.
+	const trim = (part: (readonly Span[])[]): (readonly Span[])[] => {
+		const keep = part.slice(0, Math.max(0, part.length - over));
+		over -= part.length - keep.length;
+		return keep;
+	};
+	const keptDescription = trim(described);
+	const legends = trim(legendLines);
+	const footers = trim(footerLines);
+	return [
+		...lines,
+		[{ text: rule(frame.width), fg: "borderMuted" }],
+		...legends,
+		...keptDescription,
+		hintLine(model, frame),
+		...footers,
+	];
 }
 
 function title(model: Model, frame: Frame): Span[] {

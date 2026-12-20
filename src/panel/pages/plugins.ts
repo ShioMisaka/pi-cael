@@ -64,7 +64,7 @@ export function operation(op: PluginOp, source: string): Task {
 		port.patch((m) => ({
 			...m,
 			working: false,
-			hint: { kind: result.outcome === "failed" ? "fail" : "ok", text: outcomeText(op, name, result) },
+			hint: { kind: result.outcome === "failed" ? "fail" : "ok", text: outcomeText(op, name, result, source) },
 		}));
 		// Installing, updating or removing needs a reload before pi sees it; an up-to-date or a failure does not.
 		if (result.outcome === "installed" || result.outcome === "updated" || result.outcome === "removed") {
@@ -73,7 +73,7 @@ export function operation(op: PluginOp, source: string): Task {
 	};
 }
 
-function outcomeText(op: PluginOp, name: string, result: OpResult): Localized {
+function outcomeText(op: PluginOp, name: string, result: OpResult, source: string): Localized {
 	switch (result.outcome) {
 		case "installed":
 			return msgPanel.installed(name);
@@ -86,7 +86,8 @@ function outcomeText(op: PluginOp, name: string, result: OpResult): Localized {
 		case "cancelled":
 			return msgPanel.opCancelled;
 		default:
-			return msgPanel.opFailed(result.detail ?? "", shown(opCommand({ command: "pi", args: [] }, op, name)));
+			// Spelled with the whole address: pi reads a bare word as a local path, so the short name would not run.
+			return msgPanel.opFailed(result.detail ?? "", shown(opCommand({ command: "pi", args: [] }, op, source)));
 	}
 }
 

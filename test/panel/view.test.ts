@@ -127,3 +127,25 @@ test("view: the plugin page shows its commands and its action row", () => {
 	assert.equal(described.at(-4), "Commands: cael:status-bar");
 	assert.match(described.at(-2) ?? "", /left choose · right choose · enter run/);
 });
+
+test("view: a mode box on a short terminal never pushes the frame past the terminal's height", () => {
+	const leaves = { enabled: false, thinking: "low", model: "", systemPrompt: "" };
+	const pending = { overrides: { enhance: { inUse: leaves, loaded: { ...leaves, enabled: true } } } };
+	for (const page of ["", "enhance"]) {
+		const asked = press(start(pending, page), "\x0c");
+		assert.equal(asked.model.mode?.kind, "confirm");
+		for (const height of [6, 8, 10, 12]) {
+			const lines = view(asked.model, frame(80, { height }));
+			assert.equal(lines.length, height, `height ${height}`);
+			assert.deepEqual(
+				widths(lines),
+				Array.from({ length: height }, () => 80),
+			);
+			// The list keeps one row and the hint stays: the description and the legend go first.
+			assert.notEqual(plain(lines[1] ?? []).trim(), "");
+			const last = plain(lines.at(-1) ?? []).trimEnd();
+			const secondLast = plain(lines.at(-2) ?? []).trimEnd();
+			assert.match(page === "" ? last : secondLast, /enter yes/);
+		}
+	}
+});
