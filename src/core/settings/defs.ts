@@ -1,7 +1,7 @@
 import type { Localized } from "../i18n/index.ts";
 
-/** The kinds of setting Cael declares; each builder fixes its row's `type` and value type. */
-export type SettingType = "bool" | "int" | "oneOf" | "str" | "text";
+/** The wire type names of contract C-1: they travel over the protocol, drive the panel's editors and name the JSON Schema; each builder fixes its row's `type` and value type. */
+export type SettingType = "boolean" | "integer" | "enum" | "string" | "text";
 
 /** Every setting value is one JSON scalar; no arrays, no nested objects beyond a dotted key's own nesting. */
 export type SettingValue = boolean | number | string;
@@ -70,19 +70,25 @@ export interface TextInput<K extends string = string> extends SettingCommon {
 }
 
 export const bool = <const K extends string>(input: BoolInput<K>): SettingDef<boolean, K> => ({
-	type: "bool",
+	type: "boolean",
 	...input,
 });
 
-export const int = <const K extends string>(input: IntInput<K>): SettingDef<number, K> => ({ type: "int", ...input });
+export const int = <const K extends string>(input: IntInput<K>): SettingDef<number, K> => ({
+	type: "integer",
+	...input,
+});
 
 /** The options literal tuple fixes the value type, so `values.mode` is `"compact" | "off"`, not `string`. */
 export const oneOf = <const T extends string, const K extends string>(input: OneOfInput<T, K>): SettingDef<T, K> => ({
-	type: "oneOf",
+	type: "enum",
 	...input,
 });
 
-export const str = <const K extends string>(input: StrInput<K>): SettingDef<string, K> => ({ type: "str", ...input });
+export const str = <const K extends string>(input: StrInput<K>): SettingDef<string, K> => ({
+	type: "string",
+	...input,
+});
 
 export const text = <const K extends string>(input: TextInput<K>): SettingDef<string, K> => ({
 	type: "text",

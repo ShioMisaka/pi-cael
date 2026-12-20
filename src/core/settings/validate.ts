@@ -16,28 +16,28 @@ export const FORMATS: Record<"model-ref", { readonly hint: Localized; accepts(va
 /** Checks one raw file value against its declaration; the accepted value is what the resolver stores. */
 export function checkValue(def: SettingDef, raw: unknown): Check {
 	switch (def.type) {
-		case "bool":
+		case "boolean":
 			return typeof raw === "boolean"
 				? { ok: true, value: raw }
 				: { ok: false, reason: msgSettings.invalidBoolean(def.key, raw) };
-		case "int": {
+		case "integer": {
 			const { min, max } = def.range ?? { min: Number.NEGATIVE_INFINITY, max: Number.POSITIVE_INFINITY };
 			if (typeof raw !== "number" || !Number.isInteger(raw) || raw < min || raw > max) {
 				return { ok: false, reason: msgSettings.invalidInteger(def.key, min, max, raw) };
 			}
 			return { ok: true, value: raw };
 		}
-		case "oneOf": {
+		case "enum": {
 			const options = def.options ?? [];
 			return (options as readonly unknown[]).includes(raw)
 				? { ok: true, value: raw as SettingValue }
 				: { ok: false, reason: msgSettings.invalidEnum(def.key, options as readonly string[], raw) };
 		}
-		case "str":
+		case "string":
 		case "text": {
 			if (typeof raw !== "string") return { ok: false, reason: msgSettings.invalidString(def.key, raw) };
 			// A str is trimmed so the format check sees the value a user meant; a text keeps every character.
-			const value = def.type === "str" ? raw.trim() : raw;
+			const value = def.type === "string" ? raw.trim() : raw;
 			const format = def.format === undefined || (FORMATS[def.format]?.accepts(value) ?? true);
 			return format ? { ok: true, value } : { ok: false, reason: msgSettings.invalidFormat(def.key, raw) };
 		}

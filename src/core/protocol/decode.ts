@@ -11,8 +11,8 @@ import type {
 	SerializedTable,
 } from "./contract.ts";
 
-/** The row types checkValue implements; a def outside this list would decode and still crash the first resolve. */
-const SETTING_TYPES = ["bool", "int", "oneOf", "str", "text"];
+/** The wire type names of contract C-1; a def outside this list would decode and still crash the first resolve. */
+const SETTING_TYPES = ["boolean", "integer", "enum", "string", "text"];
 
 /**
  * The predicates above proved the message's shape field by field; this cast is the boundary where that proof
