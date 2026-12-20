@@ -8,7 +8,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - No runtime dependencies, and `@earendil-works/pi-ai` is never imported (N1). The package has only the two peer dependencies; `proper-lockfile` is a devDependency for the lock interop tests alone, and nothing under `src/` or `entries/` imports it.
 - Side effects go through injection: a boundary takes a `deps` object whose keys default to their `SYSTEM_*` implementations, and tests pass fakes through it. A new boundary follows that shape.
 - The layers of roadmap §A.3 hold and each subsystem exposes one facade; `test/boundaries.test.ts` enforces the rule no tool checks — nothing outside a subsystem imports its internal files directly.
-- Stateful runtime lives in a controller, never in a facade or an entry.
+- Stateful runtime lives in a controller, never in a facade or an entry. A feature is a `FeatureSpec` run through `runFeature`, and the stateful runtime lives in the controller `create` returns — never in the host or an entry.
 - A file under `src/` or `entries/` aims for 200 lines.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full English sentences, never what the code does.
 
