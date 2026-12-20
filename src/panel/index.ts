@@ -14,6 +14,7 @@ export { completions, panelFeature } from "./feature.ts";
 export {
 	activeBindings,
 	type Binding,
+	confirmReload,
 	type Env,
 	type Key,
 	type KeyNames,
@@ -21,6 +22,7 @@ export {
 	keyNamesOf,
 	type Literal,
 	labelled,
+	lockedOn,
 	matches,
 	type PageModule,
 	pageModule,
@@ -51,11 +53,28 @@ export {
 	type Task,
 } from "./model.ts";
 export { oldStatusBar } from "./notices.ts";
+export {
+	type Command,
+	classify,
+	type ExecResult,
+	OP_TIMEOUT_MS,
+	type OpOutcome,
+	type OpResult,
+	opCommand,
+	type PiBinary,
+	type PluginOp,
+	piBinary,
+	shortSource,
+	shown,
+	switchSource,
+	UP_TO_DATE,
+} from "./ops.ts";
 export { aboutRows, panelEntry, welcomeRows } from "./pages/about.ts";
 export { editTasks, fallTo, fallToText, inScopeFile, resetTasks, scopeLabel } from "./pages/edits.ts";
 export { HOME, homeRows, matchesSearch, toggleTasks } from "./pages/home.ts";
 export { describe as describeHome, homeView, versionLabel } from "./pages/home-view.ts";
 export { MODE, modesView, openEdit, pairViolation, validate } from "./pages/modes.ts";
+export { confirmInstall, installable, PLUGIN_IDS, pluginAction, pluginActions, pluginLocked } from "./pages/plugins.ts";
 export {
 	actionsOf,
 	confirmResetAll,

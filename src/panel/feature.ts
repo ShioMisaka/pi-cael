@@ -25,6 +25,7 @@ import { MANIFEST } from "./manifest.ts";
 import { msgPanel } from "./messages.ts";
 import { init, type Port, reloadCount } from "./model.ts";
 import { startupNotices } from "./notices.ts";
+import { classify, OP_TIMEOUT_MS, type OpResult, type PiBinary, type PluginOp, piBinary } from "./ops.ts";
 import { panelEntry } from "./pages/about.ts";
 import { PANEL_TABLE, type PanelConfig } from "./settings.ts";
 import { painterOf } from "./ui/paint.ts";
@@ -83,7 +84,12 @@ async function show(
 	args: string,
 	deps: PanelDeps,
 	busy: () => boolean,
-	session: { welcomeSeen: boolean },
+	session: {
+		welcomeSeen: boolean;
+		binary: PiBinary;
+		run(op: PluginOp, source: string): Promise<OpResult>;
+		cancelOp(): void;
+	},
 ): Promise<void> {
 	const store = openSettingsStore({
 		cwd: ctx.cwd,
@@ -100,9 +106,10 @@ async function show(
 	// left, the session remembers, and the file only adds to that.
 	const language = getLeaf(own, "language");
 	session.welcomeSeen ||= getLeaf(own, "welcomeShown") === true;
-	const model = opened(
-		refreshed(init(collected.data, args, language === "zh" ? "zh" : "en", session.welcomeSeen), collected),
-	);
+	const model = {
+		...opened(refreshed(init(collected.data, args, language === "zh" ? "zh" : "en", session.welcomeSeen), collected)),
+		binary: session.binary,
+	};
 	let component: PanelComponent | undefined;
 	let done: ((value: undefined) => void) | undefined;
 	const close = (): void => {
@@ -136,6 +143,8 @@ async function show(
 			send(bus, CHANNELS.open, { target });
 		},
 		close,
+		run: (op, source) => session.run(op, source),
+		cancelOp: () => session.cancelOp(),
 	};
 	try {
 		await ctx.ui.custom<undefined>((tui, theme, keybindings, finish) => {
@@ -156,7 +165,30 @@ async function show(
 /** The panel as one feature: switched by nothing, registered always, answering the protocol like any entry. */
 export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelConfig> {
 	const options: PanelDeps = { ...DEFAULTS, ...deps };
-	const state = { open: false, busy: false, welcomeSeen: false, api: undefined as ExtensionAPI | undefined };
+	const state = { open: false, busy: false, api: undefined as ExtensionAPI | undefined };
+	// The operations run through pi.exec one at a time; a second request aborts the first instead of racing it.
+	const controller = { current: undefined as AbortController | undefined };
+	const session = {
+		welcomeSeen: false,
+		binary: piBinary(),
+		run: async (op: PluginOp, source: string): Promise<OpResult> => {
+			controller.current?.abort();
+			const mine = new AbortController();
+			controller.current = mine;
+			try {
+				const api = state.api;
+				if (api === undefined) return { outcome: "failed", detail: "pi is not available" };
+				const result = await api.exec(session.binary.command, [...session.binary.args, op, source], {
+					signal: mine.signal,
+					timeout: OP_TIMEOUT_MS,
+				});
+				return classify(op, result, mine.signal.aborted);
+			} finally {
+				if (controller.current === mine) controller.current = undefined;
+			}
+		},
+		cancelOp: () => controller.current?.abort(),
+	};
 	return {
 		descriptor: {
 			id: "panel",
@@ -185,7 +217,7 @@ export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelCo
 						// One overlay at a time: a second `/cael` while it is open does nothing.
 						state.open = true;
 						try {
-							await show(pi, ctx, args, options, () => state.busy, state);
+							await show(pi, ctx, args, options, () => state.busy, session);
 						} finally {
 							state.open = false;
 						}

@@ -126,6 +126,10 @@ export interface Rig {
 	>;
 	readonly shortcuts: Map<string, { description?: string; handler: (ctx: ExtensionContext) => Promise<void> | void }>;
 	readonly renderers: ToolRendererResolver[];
+	/** Every `pi.exec` call with its arguments. */
+	readonly execs: { command: string; args: string[] }[];
+	/** What the next exec answers, and whether it hangs until aborted, as a stuck child would. */
+	readonly exec: { hangs: boolean; result: { stdout: string; stderr: string; code: number; killed: boolean } };
 	readonly timers: ManualTimers;
 	/** Every `ctx.ui.setTitle` argument, so a test reads the title history instead of a terminal. */
 	readonly titles: string[];
@@ -191,6 +195,11 @@ export function createRig(
 	>();
 	const renderers: ToolRendererResolver[] = [];
 	const toasts: [string, string][] = [];
+	const execs: { command: string; args: string[] }[] = [];
+	const exec = {
+		hangs: false,
+		result: { stdout: "Installed", stderr: "", code: 0, killed: false },
+	};
 	const titles: string[] = [];
 	const workingMessages: (string | undefined)[] = [];
 	const widgets = new Map<string, unknown>();
@@ -311,6 +320,13 @@ export function createRig(
 			renderers.push(resolver);
 		},
 		getSettings: () => settingsValue,
+		exec: (command: string, args: string[], options?: { signal?: AbortSignal }) => {
+			execs.push({ command, args });
+			if (!exec.hangs) return Promise.resolve(exec.result);
+			return new Promise((resolve) => {
+				options?.signal?.addEventListener("abort", () => resolve({ ...exec.result, code: 1, killed: true }));
+			});
+		},
 	} as unknown as ExtensionAPI;
 
 	const write = (file: string, root: object): void => {
@@ -344,6 +360,8 @@ export function createRig(
 		commands,
 		shortcuts,
 		renderers,
+		execs,
+		exec,
 		timers: new ManualTimers(),
 		titles,
 		workingMessages,

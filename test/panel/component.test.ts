@@ -37,6 +37,8 @@ const port: Port = {
 	reloadWhenIdle: async () => undefined,
 	openCard: () => undefined,
 	close: () => undefined,
+	run: async () => ({ outcome: "installed" }),
+	cancelOp: () => undefined,
 };
 
 const press = (component: PanelComponent, data: string): void => component.handleInput?.(data);

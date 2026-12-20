@@ -3,6 +3,7 @@ import { type Binding, cursorOf, enter, type Result, registerPage } from "../key
 import { msgPanel } from "../messages.ts";
 import { confirmMigrate } from "../migrate.ts";
 import { type Entry, entryOf, legacyInEffect, type Model, type Page, type Task } from "../model.ts";
+import { confirmInstall, installable } from "./plugins.ts";
 
 /** One line of the home list: a group heading, an entry, the legacy notice while values are in effect, and About. */
 export type HomeRow =
@@ -114,6 +115,18 @@ export function toggleTasks(model: Model, id: string): readonly Task[] {
 
 export const HOME: readonly Binding[] = [
 	{ key: "enter", label: msgPanel.open, when: (model) => canOpen(cursorRow(model)), run: openRow },
+	{
+		key: "enter",
+		label: msgPanel.install,
+		when: (model) => {
+			const row = cursorRow(model);
+			return row?.kind === "entry" && installable(row.entry);
+		},
+		run: (model) => {
+			const row = cursorRow(model);
+			return row?.kind === "entry" ? { model: confirmInstall(model, row.entry), tasks: [] } : { model, tasks: [] };
+		},
+	},
 	{
 		key: "enter",
 		label: msgPanel.migrate,

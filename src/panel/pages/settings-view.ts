@@ -1,13 +1,13 @@
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { type Localized, localized, pickText, type SettingDef } from "../../core/index.ts";
-import { cursorOf } from "../keys.ts";
+import { type Localized, localized, PROTOCOL_VERSION, pickText, type SettingDef } from "../../core/index.ts";
+import { cursorOf, lockedOn } from "../keys.ts";
 import { msgPanel } from "../messages.ts";
 import { bodyHeight, type Entry, type Model, pageEntry } from "../model.ts";
 import { type Frame, type Mark, type Span, spans } from "../ui/paint.ts";
 import { compact, fit } from "../ui/text.ts";
 import { inScopeFile, scopeLabel } from "./edits.ts";
 import { windowStart } from "./home.ts";
-import { actionAt, actionsOf, rowAt, type SettingsRow, settingsRows } from "./settings.ts";
+import { actionAt, actionLock, actionsOf, rowAt, type SettingsRow, settingsRows } from "./settings.ts";
 import { displayValue, effectiveValue, rowTakes, takesLine } from "./values.ts";
 
 function rowLine(model: Model, entry: Entry, row: SettingsRow, selected: boolean, frame: Frame): readonly Span[] {
@@ -91,10 +91,13 @@ export function describe(model: Model, frame: Frame): readonly Localized[] {
 	if (entry?.table === undefined) {
 		return [msgPanel.silent(pickText(entry?.title ?? msgPanel.about, frame.lang)), msgPanel.silentReasons];
 	}
+	if (lockedOn(model)) return [protocolText(entry)];
 	const row = rowAt(model);
 	if (row === undefined || entry === undefined) return [];
 	if (row.kind === "reset") return [msgPanel.confirmResetAll(pickText(entry.title, frame.lang), scopeLabel(model))];
 	if (row.kind === "actions") {
+		const lock = actionLock(entry);
+		if (lock !== undefined) return [lock];
 		return entry.commands === undefined || entry.commands.length === 0
 			? [msgPanel.actionsHere]
 			: [msgPanel.commands(entry.commands.map((command) => command.name).join(", "))];
@@ -117,6 +120,14 @@ export function describe(model: Model, frame: Frame): readonly Localized[] {
 		),
 	];
 }
+
+/** What a page on another protocol version says: which side has to be upgraded. */
+const protocolText = (entry: Entry): Localized =>
+	entry.protocol === undefined
+		? msgPanel.unknownProtocol
+		: entry.protocol < PROTOCOL_VERSION
+			? msgPanel.upgradePlugin
+			: msgPanel.upgradeCael;
 
 /** The legend's second half while the cursor is on a value that comes from the Project file. */
 export function legendText(model: Model): string | undefined {

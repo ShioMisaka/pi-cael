@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
+import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { CHANNELS, type FeatureSpec, type SettingTable, send } from "../../src/core/index.ts";
 import { ATTENTION, close, ENHANCE, open, type PanelRig, panelRig } from "../support/panel.ts";
 
@@ -164,4 +165,46 @@ test("wiring: an agent run marks the panel busy until the run settles", async (t
 	await open(rig);
 	assert.equal(current(rig)?.model.data.busy, false);
 	await close(rig);
+});
+
+test("wiring: a plugin operation runs through pi.exec with the running binary, and a hung one is cancelled by Esc", async (t) => {
+	const rig = await panelRig(t);
+	// With nothing installed the catalog's status bar is listed as not installed: four rows down.
+	current(rig)?.handleInput?.("\x1b[B");
+	current(rig)?.handleInput?.("\x1b[B");
+	current(rig)?.handleInput?.("\x1b[B");
+	current(rig)?.handleInput?.("\r");
+	assert.ok(
+		(current(rig)?.render(80) ?? []).some((line) =>
+			stripTerminalSequences(line).includes("pi install git:github.com/ShioMisaka/pi-cael-status-bar"),
+		),
+	);
+	current(rig)?.handleInput?.("\r");
+	for (let i = 0; i < 100 && rig.execs.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+	for (let i = 0; i < 100 && current(rig)?.model.working; i += 1) {
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		rig.timers.tick(1000);
+	}
+	assert.deepEqual(rig.execs[0]?.args.slice(-2), ["install", "git:github.com/ShioMisaka/pi-cael-status-bar"]);
+	assert.equal(rig.execs[0]?.command, process.execPath);
+	assert.equal(current(rig)?.model.hint?.text.en, "Installed pi-cael-status-bar.");
+	assert.equal(current(rig)?.model.mode?.kind, "confirm");
+	await close(rig);
+	const hung = await panelRig(t);
+	hung.exec.hangs = true;
+	for (let i = 0; i < 3; i += 1) hung.components.at(-1)?.handleInput?.("\x1b[B");
+	hung.components.at(-1)?.handleInput?.("\r");
+	hung.components.at(-1)?.handleInput?.("\r");
+	for (let i = 0; i < 100 && hung.execs.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.equal(hung.components.at(-1)?.model.working, true);
+	assert.ok(
+		(hung.components.at(-1)?.render(80) ?? []).some((line) => stripTerminalSequences(line).includes("esc cancel")),
+	);
+	hung.components.at(-1)?.handleInput?.("\x1b");
+	for (let i = 0; i < 100 && hung.components.at(-1)?.model.working === true; i += 1) {
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+	assert.equal(hung.components.at(-1)?.model.working, false);
+	assert.equal(hung.components.at(-1)?.model.hint?.text.en, "Cancelled.");
+	await close(hung);
 });

@@ -13,6 +13,7 @@ import type {
 	WriteResult,
 } from "../core/index.ts";
 import { msgPanel } from "./messages.ts";
+import type { OpResult, PiBinary, PluginOp } from "./ops.ts";
 
 export type { Scope };
 
@@ -44,6 +45,10 @@ export interface Port {
 	reloadWhenIdle(): Promise<void>;
 	openCard(target: string): void;
 	close(): void;
+	/** Runs one plugin operation and reports what the child process meant. */
+	run(op: PluginOp, source: string): Promise<OpResult>;
+	/** Aborts the operation in progress, if any. */
+	cancelOp(): void;
 }
 
 /** An edit or a confirmation in progress; while one is open only its own keys act. */
@@ -125,6 +130,10 @@ export interface Model {
 	readonly glow: 0 | 1 | 2 | 3;
 	/** The terminal's rows; the adapter keeps it current and the scroll window is computed from it. */
 	readonly height: number;
+	/** A plugin operation is running: every key but Esc waits, and Esc cancels it. */
+	readonly working: boolean;
+	/** How the panel reaches the pi binary, so a confirmation can spell a command before it runs. */
+	readonly binary: PiBinary;
 }
 
 /** The panel opens on the named entry, or on home with a notice; the first run shows the welcome over the target. */
@@ -147,6 +156,8 @@ export function init(data: Data, args: string, lang: Lang, welcomeShown: boolean
 		pending: new Set(),
 		glow: 3,
 		height: 24,
+		working: false,
+		binary: { command: "pi", args: [] },
 	};
 }
 

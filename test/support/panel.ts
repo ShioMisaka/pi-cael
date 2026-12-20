@@ -29,6 +29,7 @@ import {
 	init,
 	type KeyNames,
 	type Model,
+	type OpResult,
 	type Painter,
 	type Port,
 	panelFeature,
@@ -45,6 +46,7 @@ const DIR = "/cael-sample";
 export const SAMPLE_PATHS = { user: `${DIR}/user/settings.json`, project: `${DIR}/project/.pi/settings.json` };
 
 export const STATUS_BAR_SOURCE = "git:github.com/ShioMisaka/pi-cael-status-bar";
+export const STATUS_BAR_LEGACY_SOURCE = "git:github.com/ShioMisaka/pi-prism-status-bar";
 
 const row = (en: string, zh: string, about: string, aboutZh: string) => ({
 	label: localized(en, zh),
@@ -431,6 +433,9 @@ export interface FakePort extends Port {
 	clears: [scope: string, namespace: string, keys: readonly string[]][];
 	hints: [kind: string, text: Localized][];
 	actions: [target: string, action: string][];
+	runs: [op: string, source: string][];
+	/** What the next operation answers; the default is a plain success. */
+	result: OpResult | undefined;
 	reloads: number;
 	idles: number;
 }
@@ -442,6 +447,8 @@ export function fakePort(model: Model): FakePort {
 		clears: [],
 		hints: [],
 		actions: [],
+		runs: [],
+		result: undefined,
 		reloads: 0,
 		idles: 0,
 		set: async (scope, namespace, patch) => {
@@ -473,6 +480,11 @@ export function fakePort(model: Model): FakePort {
 		},
 		openCard: () => undefined,
 		close: () => undefined,
+		run: async (op, source) => {
+			calls.runs.push([op, source]);
+			return calls.result ?? { outcome: op === "install" ? "installed" : op === "update" ? "updated" : "removed" };
+		},
+		cancelOp: () => undefined,
 	};
 	return calls;
 }

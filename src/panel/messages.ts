@@ -224,6 +224,43 @@ export const msgPanel = {
 	),
 	welcomeOnce: localized("This page shows once.", "此页只显示一次。"),
 
+	// Plugins (E2–E4, N5).
+	openCard: localized("Open card", "打开卡片"),
+	update: localized("Update", "更新"),
+	uninstall: localized("Uninstall", "卸载"),
+	switchAddress: localized("Switch address", "换成新地址"),
+	cancelOp: localized("cancel", "取消"),
+	upgradePlugin: localized(
+		"This plugin speaks an older protocol; update it to edit it here.",
+		"这个插件的协议版本较旧；更新后才能在这里编辑。",
+	),
+	upgradeCael: localized(
+		"This plugin speaks a newer protocol; update Cael to edit it here.",
+		"这个插件的协议版本较新；更新 Cael 后才能在这里编辑。",
+	),
+	unknownProtocol: localized(
+		"This plugin did not say which protocol it speaks; its page is read-only.",
+		"这个插件没有说明协议版本；此页只读。",
+	),
+	projectPlugin: localized(
+		"This plugin is declared by the project, so the panel neither installs, updates nor removes it; edit the project's settings file.",
+		"这个插件由项目声明，面板不安装、更新也不卸载它；请改项目的设置文件。",
+	),
+	confirmInstall: (name: string): Localized => localized(`Install ${name}?`, `安装 ${name}？`),
+	confirmUpdate: (name: string): Localized => localized(`Update ${name}?`, `更新 ${name}？`),
+	confirmUninstall: (name: string): Localized =>
+		localized(`Remove ${name}? Its settings stay in the file.`, `卸载 ${name}？它的设置会留在文件里。`),
+	confirmSwitch: (from: string, to: string): Localized =>
+		localized(`Move the install from ${from} to ${to}?`, `把安装从 ${from} 换到 ${to}？`),
+	installed: (name: string): Localized => localized(`Installed ${name}.`, `已安装 ${name}。`),
+	updated: (name: string): Localized => localized(`Updated ${name}.`, `已更新 ${name}。`),
+	upToDate: (name: string): Localized => localized(`${name} is already up to date.`, `${name} 已是最新。`),
+	removed: (name: string): Localized =>
+		localized(`Removed ${name}. Its settings stay.`, `已卸载 ${name}。它的设置保留。`),
+	opCancelled: localized("Cancelled.", "已取消。"),
+	opFailed: (detail: string, command: string): Localized =>
+		localized(`Failed: ${detail}. Run it by hand: ${command}`, `失败：${detail}。可以手动执行：${command}`),
+
 	// Operation feedback in the hint line.
 	toggling: (title: string, next: string): Localized => localized(`${title}: ${next} …`, `${title}：${next} …`),
 	toggled: (title: string, state: string): Localized => localized(`${title} is ${state}`, `${title} 现在${state}`),

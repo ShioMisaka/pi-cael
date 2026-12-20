@@ -76,9 +76,15 @@ function description(model: Model, frame: Frame): Span[][] {
 export function hintLine(model: Model, frame: Frame): readonly Span[] {
 	if (model.hint !== undefined) {
 		const colours = { info: "text", busy: "accent", ok: "success", fail: "error" } as const;
+		// While an operation runs, the one key that still acts is named after its progress.
+		const keys = model.working
+			? `  ·  ${labelled(model, { lang: frame.lang, keys: frame.keys })
+					.map((part) => part.text)
+					.join(" · ")}`
+			: "";
 		return [
 			{
-				text: fit(text(model.hint.text, frame), frame.width),
+				text: fit(`${text(model.hint.text, frame)}${keys}`, frame.width),
 				fg: colours[model.hint.kind],
 				bold: model.hint.kind === "fail",
 			},

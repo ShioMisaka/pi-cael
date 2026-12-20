@@ -1,6 +1,6 @@
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { isKeyRelease, type Keybinding, matchesKey, parseKey } from "@earendil-works/pi-tui";
-import { type Lang, type Localized, pickText } from "../core/index.ts";
+import { type Lang, type Localized, PROTOCOL_VERSION, pickText } from "../core/index.ts";
 import { msgPanel } from "./messages.ts";
 import { bodyHeight, cursorKey, type Model, type Page, reloadCount, type Task } from "./model.ts";
 import type { Frame, Span } from "./ui/paint.ts";
@@ -67,9 +67,35 @@ export const rowCount = (model: Model): number => pages.get(model.page.kind)?.ro
 
 /** With a mode open only its keys act; otherwise the page's own bindings come before the global ones. */
 export function activeBindings(model: Model): readonly Binding[] {
+	// An operation in progress leaves only Esc, which cancels it; an entry on another protocol is read-only
+	// and leaves only Esc, which goes back.
+	if (model.working) return WORKING;
+	if (lockedOn(model)) return LEAVING;
 	if (model.mode !== undefined) return modeBindings;
 	return [...(pages.get(model.page.kind)?.bindings ?? []), ...GLOBAL];
 }
+
+/** An entry that speaks another protocol version: its page shows what it has and edits nothing. */
+export function lockedOn(model: Model): boolean {
+	if (model.page.kind !== "settings") return false;
+	const id = model.page.id;
+	return model.data.entries.some(
+		(entry) => entry.id === id && entry.protocol !== undefined && entry.protocol !== PROTOCOL_VERSION,
+	);
+}
+
+const WORKING: readonly Binding[] = [
+	{
+		key: "tui.select.cancel",
+		label: msgPanel.cancelOp,
+		when: () => true,
+		run: (model) => ({ model, tasks: [(port) => port.cancelOp()] }),
+	},
+];
+
+const LEAVING: readonly Binding[] = [
+	{ key: "tui.select.cancel", label: msgPanel.back, when: () => true, run: (model) => back(model) },
+];
 
 const LITERALS: ReadonlySet<string> = new Set<Literal>([
 	"printable",
@@ -251,7 +277,7 @@ export const GLOBAL: readonly Binding[] = [
 ];
 
 /** The reload confirmation: the consequences first, and a running agent turns "now" into "after this run" (B19). */
-function confirmReload(model: Model): Model {
+export function confirmReload(model: Model): Model {
 	const busy = model.data.busy;
 	const lines = [msgPanel.reloadQuestion, ...msgPanel.reloadConsequences, ...(busy ? [msgPanel.reloadBusy] : [])];
 	return {

@@ -83,8 +83,11 @@ export function panelComponent(initial: Model, host: PanelHost, env: Env, port: 
 			model = result.model;
 			if (model.glow === 0) ramp();
 			else request();
-			// Tasks run unwatched: a task reports its own failure through the hint line.
-			for (const task of result.tasks) void task(port);
+			// The first task runs at once and the rest follow in order, unwatched: a task reports its own
+			// failure through the hint line, and a switch's remove must precede its install.
+			const [first, ...rest] = result.tasks;
+			if (first === undefined) return;
+			void rest.reduce((chain, task) => chain.then(() => task(port)), Promise.resolve(first(port)));
 		},
 		dispose: stopRamp,
 	};

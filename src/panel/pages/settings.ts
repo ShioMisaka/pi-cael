@@ -4,6 +4,7 @@ import { msgPanel } from "../messages.ts";
 import { type Entry, type Model, pageEntry } from "../model.ts";
 import { fallTo, fallToText, inScopeFile, resetTasks, scopeLabel } from "./edits.ts";
 import { openEdit } from "./modes.ts";
+import { PLUGIN_IDS, pluginAction, pluginActions, pluginLocked } from "./plugins.ts";
 import { describe, legendText, settingsView } from "./settings-view.ts";
 import { displayValue, lineCount } from "./values.ts";
 
@@ -24,8 +25,13 @@ const matchesRow = (def: SettingDef, search: string): boolean => {
 };
 
 /** The actions an entry exposes on its page: what its descriptor declares (a plugin's operations join in Task 5). */
-export const actionsOf = (entry: Entry | undefined): readonly { readonly id: string; readonly label: Localized }[] =>
-	entry?.actions ?? [];
+export const actionsOf = (entry: Entry | undefined): readonly { readonly id: string; readonly label: Localized }[] => [
+	...(entry?.actions ?? []),
+	...pluginActions(entry),
+];
+
+/** Why a plugin's three operations are unavailable on its page, when they are. */
+export const actionLock = (entry: Entry): Localized | undefined => pluginLocked(entry);
 
 export function settingsRows(model: Model, entry: Entry | undefined): readonly SettingsRow[] {
 	if (entry?.table === undefined) return [];
@@ -69,6 +75,8 @@ function runAction(model: Model): Result {
 	if (action === undefined) return { model, tasks: [] };
 	const label = pickText(action.label, model.lang);
 	const title = pickText(entry.title, model.lang);
+	// A plugin's own operations are the panel's to run; a component's actions are sent over the bus.
+	if ((PLUGIN_IDS as readonly string[]).includes(action.id)) return pluginAction(model, entry, action.id);
 	return {
 		model,
 		tasks: [
@@ -112,10 +120,15 @@ export function confirmResetAll(model: Model, entry: Entry): Model {
 	return { ...model, mode: { kind: "confirm", lines, yes: resetTasks(model, entry, keys, title) } };
 }
 
+const onUsableActions = (model: Model): boolean => {
+	const entry = pageEntry(model);
+	return is("actions")(model) && entry !== undefined && actionLock(entry) === undefined;
+};
+
 export const SETTINGS: readonly Binding[] = [
-	{ key: "left", label: msgPanel.choose, when: is("actions"), run: (model) => step(model, -1) },
-	{ key: "right", label: msgPanel.choose, when: is("actions"), run: (model) => step(model, 1) },
-	{ key: "enter", label: msgPanel.run, when: is("actions"), run: runAction },
+	{ key: "left", label: msgPanel.choose, when: onUsableActions, run: (model) => step(model, -1) },
+	{ key: "right", label: msgPanel.choose, when: onUsableActions, run: (model) => step(model, 1) },
+	{ key: "enter", label: msgPanel.run, when: onUsableActions, run: runAction },
 	{
 		key: "enter",
 		label: msgPanel.edit,
