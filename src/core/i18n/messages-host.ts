@@ -13,4 +13,10 @@ export const msgHost = {
 			`${pickText(title, "en")} failed to start (${reason}). Open /cael to turn it off.`,
 			`${pickText(title, "zh")}启动失败（${reason}）。打开 /cael 将其关闭。`,
 		),
+	stoppedWorking: (title: Localized, reason: string): Localized =>
+		// The runtime was on and a hook threw; the same per-slot pick keeps both languages self-contained.
+		localized(
+			`${pickText(title, "en")} stopped working (${reason}). Open /cael to turn it off and on again.`,
+			`${pickText(title, "zh")}运行出错（${reason}）。打开 /cael 关闭再打开。`,
+		),
 };

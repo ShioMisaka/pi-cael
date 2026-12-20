@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { notifyIssues } from "../host/index.ts";
+import { type Level, notify, notifyIssues } from "../host/index.ts";
+import { msgHost } from "../i18n/index.ts";
 import {
 	type Bus,
 	CHANNELS,
@@ -113,25 +114,47 @@ export function runFeature<C>(pi: ExtensionAPI, spec: FeatureSpec<C>, deps: Feat
 			.map((def) => def.key);
 		const wasOn = state.phase === "on";
 		const nowOn = enabledOf(leaves);
-		if (!wasOn && nowOn) {
-			state.phase = "on";
-			state.runtime = spec.create(handle);
-			state.runtime.start?.(ctx);
-		} else if (wasOn && nowOn) {
-			state.runtime?.update?.(ctx, changed);
-		} else if (wasOn) {
-			// Turning off stops everything visible now; only the next session_start withdraws entry points.
-			const stopping = state.runtime;
-			state.phase = "off";
-			state.runtime = undefined;
-			stopping?.stop?.(ctx);
-		} else {
-			state.phase = "off";
-		}
+		// Publish before the dispatch: every hook's config() must already see the values it is being asked
+		// about — the ack carries only key names, so this is the one moment the new values reach the runtime,
+		// and on the first apply nothing has been published before.
 		state.values = resolved.values;
 		state.leaves = leaves;
 		state.issues = [...scopeIssues, ...resolved.issues];
+		try {
+			if (!wasOn && nowOn) {
+				state.phase = "on";
+				state.runtime = spec.create(handle);
+				state.runtime.start?.(ctx);
+			} else if (wasOn && nowOn) {
+				state.runtime?.update?.(ctx, changed);
+			} else if (wasOn) {
+				// Turning off stops everything visible now; only the next session_start withdraws entry points.
+				const stopping = state.runtime;
+				state.phase = "off";
+				state.runtime = undefined;
+				stopping?.stop?.(ctx);
+			} else {
+				state.phase = "off";
+			}
+		} catch (reason) {
+			// Only the three dispatch branches above run a hook that can throw; the fourth runs none.
+			park(ctx, !wasOn && nowOn ? "start" : wasOn && nowOn ? "update" : "stop", reason);
+		}
 		return { changed, issues: state.issues };
+	};
+
+	/**
+	 * A hook that threw parks the feature: phase off, the dead runtime dropped, entry-point registrations
+	 * left as they are — the next session_start rebuilds them. The notice is the user-facing report, so
+	 * the throw itself never propagates out of the host's handlers into pi's dispatch.
+	 */
+	const park = (ctx: ExtensionContext, hook: "start" | "update" | "stop", reason: unknown): void => {
+		state.phase = "off";
+		state.runtime = undefined;
+		const detail = reason instanceof Error ? reason.message : String(reason);
+		const text =
+			hook === "start" ? msgHost.failedToStart(table.title, detail) : msgHost.stoppedWorking(table.title, detail);
+		notify(ctx, "error" satisfies Level, text);
 	};
 
 	pi.on("session_start", (_event, ctx) => {

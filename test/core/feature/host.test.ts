@@ -242,3 +242,52 @@ test("host: a cael:apply aimed at another id is ignored", async (t) => {
 	assert.deepEqual(calls, ["start"]);
 	assert.equal(rig.sent().filter((m) => m.channel === CHANNELS.applied).length, 0);
 });
+
+test("host: config() inside update returns the applied values, not the previous snapshot", async (t) => {
+	calls.length = 0;
+	const rig = createRig(t);
+	let loudInsideUpdate: boolean | undefined;
+	const spec = echoSpec();
+	runFeature(rig.pi, {
+		...spec,
+		create: (handle) => ({
+			start: () => {
+				calls.push("start");
+			},
+			update: () => {
+				loudInsideUpdate = handle.config().loud;
+			},
+		}),
+	});
+	await rig.fire("session_start");
+	rig.writeUser({ cael: { echo: { loud: true } } });
+	rig.bus.emit(CHANNELS.apply, { requestId: "rc", reason: "file-sync" });
+	assert.equal(loudInsideUpdate, true);
+});
+
+test("host: a runtime hook that throws parks the feature off with one notice, and a later apply does not reach the dead runtime", async (t) => {
+	calls.length = 0;
+	const rig = createRig(t);
+	const spec = echoSpec();
+	runFeature(rig.pi, {
+		...spec,
+		create: () => ({
+			start: () => {
+				throw new Error("wire came loose");
+			},
+			update: () => {
+				calls.push("update");
+			},
+		}),
+	});
+	await rig.fire("session_start");
+	assert.deepEqual(rig.toasts, [
+		["cael: Echo failed to start (wire came loose). Open /cael to turn it off.", "error"],
+	]);
+	assert.equal(rig.commands.has("echo"), false);
+	rig.writeUser({ cael: { echo: { loud: true } } });
+	rig.bus.emit(CHANNELS.apply, { requestId: "rp", reason: "file-sync" });
+	assert.deepEqual(calls, []);
+	rig.bus.emit(CHANNELS.action, { requestId: "ra", target: "echo", action: "ping" });
+	assert.equal(rig.sent().filter((m) => m.channel === CHANNELS.actionDone).length, 0);
+});
