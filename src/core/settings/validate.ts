@@ -41,5 +41,9 @@ export function checkValue(def: SettingDef, raw: unknown): Check {
 			const format = def.format === undefined || (FORMATS[def.format]?.accepts(value) ?? true);
 			return format ? { ok: true, value } : { ok: false, reason: msgSettings.invalidFormat(def.key, raw) };
 		}
+		default:
+			// Every SettingType has an arm above, so only a row that slipped past both the compiler and the wire
+			// decoder lands here; `satisfies never` fails to compile the day a type has no arm, and the row is refused.
+			return { ok: false, reason: msgSettings.unsupportedType(def.key, def.type satisfies never) };
 	}
 }

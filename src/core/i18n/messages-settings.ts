@@ -32,6 +32,11 @@ export const msgSettings = {
 			`"${path}" must look like provider/modelId; got ${showValue(got)}.`,
 			`"${path}" 必须形如 provider/modelId；实际是 ${showValue(got)}。`,
 		),
+	unsupportedType: (path: string, type: string): Localized =>
+		localized(
+			`"${path}" is declared as "${type}", which no check covers.`,
+			`"${path}" 声明的类型是 "${type}"，没有任何校验覆盖它。`,
+		),
 	expectedObject: (path: string, got: unknown): Localized =>
 		localized(
 			`"${path}" must be an object; got ${showValue(got)}.`,

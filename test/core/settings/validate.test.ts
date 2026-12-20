@@ -39,6 +39,15 @@ test("checkValue: rejects a non-boolean, a non-integer, an out-of-range integer,
 	assert.match(why.en ?? "", /\b120\b/);
 });
 
+test("checkValue: refuses a row whose type no check covers, naming that type in both languages", () => {
+	// Only a row that slipped past both the compiler and the wire decoder carries such a type, so the cast
+	// stands in for that escape; the default arm must refuse it like any other bad row instead of accepting it.
+	const rogue = { ...row("enabled"), type: "colour" } as unknown as SettingDef;
+	const why = reason(checkValue(rogue, true));
+	assert.equal(why.en, '"enabled" is declared as "colour", which no check covers.');
+	assert.equal(why.zh, '"enabled" 声明的类型是 "colour"，没有任何校验覆盖它。');
+});
+
 test("model-ref: accepts provider/modelId and refuses the empty, the unprefixed and the padded form", () => {
 	const format = FORMATS["model-ref"];
 	assert.ok(format.accepts("openai/gpt-5"));
