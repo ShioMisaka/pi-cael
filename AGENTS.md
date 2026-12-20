@@ -19,7 +19,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 ## Settings
 
 - A setting exists once, as a row of a declaration table; everything else is derived from that row — validation, the panel, the generated README tables and JSON Schema. Every table's test asserts `tableProblems(table)` is empty.
-- Adding a setting is: the table → a line under `[Unreleased]` in `CHANGELOG.md` → the table's test against section I of `docs/requirements.md`. Only the first is compiler-checked.
+- Adding a setting is: the table → `npm run gen` (the README tables and the JSON Schema are generated from the tables) → a line under `[Unreleased]` in `CHANGELOG.md` → the table's test against section I of `docs/requirements.md`. Only the first is compiler-checked; `npm run gen:check` fails when a generated file drifted.
 
 ## Tests
 

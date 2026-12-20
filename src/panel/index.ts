@@ -1,6 +1,12 @@
 // The one facade of the panel: the entry, the tests and nothing else import its files directly (`test/boundaries.test.ts`).
 
-export { CATALOG, type CatalogEntry, STATUS_BAR_LEGACY_SOURCE, STATUS_BAR_SOURCE } from "./catalog.ts";
+export {
+	CATALOG,
+	type CatalogEntry,
+	STATUS_BAR_LEGACY_SOURCE,
+	STATUS_BAR_SOURCE,
+	STATUS_BAR_TABLE_DATA,
+} from "./catalog.ts";
 export {
 	type Collected,
 	collect,

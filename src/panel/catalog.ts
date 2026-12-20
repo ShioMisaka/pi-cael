@@ -26,3 +26,6 @@ export const CATALOG: readonly CatalogEntry[] = [
 		commands: [{ name: "cael:status-bar", description: "Status bar: open the card, or on | off | reload | migrate" }],
 	},
 ];
+
+/** The plugin's own declaration table, copied verbatim; the README and the JSON Schema list its rows. */
+export { STATUS_BAR_TABLE as STATUS_BAR_TABLE_DATA } from "./status-bar-table.ts";

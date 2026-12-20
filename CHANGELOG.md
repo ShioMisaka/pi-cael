@@ -26,5 +26,7 @@
 
 ### Internal
 
+- `scripts/generate.mjs`: the setting tables of both READMEs and `schemas/settings.schema.json` are generated from the declaration tables; `npm run gen:check` fails when one drifted.
+- `scripts/measure.mjs`: the startup and render measurements of N3.
 - `src/core`: the declaration tables, per-leaf resolution across scopes and legacy `piPrism.*` keys, the safe settings store that writes under pi's lock, the `cael:*` protocol, the feature host, the entry guard and the shared theme/text/segments/thinking/timers/agents modules moved from the status bar.
 - `scripts/sync-core.mjs`: copies `src/core` into the status-bar plugin with a manifest of line-ending-normalised hashes; `--check` refuses a drifted copy.

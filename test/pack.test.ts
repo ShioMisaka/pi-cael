@@ -29,11 +29,12 @@ test("pack: the npm tarball carries every entry, every src module, the schema an
 		"README_zh.md",
 		"CHANGELOG.md",
 		"LICENSE",
+		"schemas/settings.schema.json",
 	];
 	for (const f of onDisk) assert.ok(packed.includes(f), `${f} is packed`);
 	assert.ok(!packed.some((p) => p.startsWith("test/") || p.startsWith("scripts/")));
 	assert.deepEqual(
 		packed.filter((p) => !p.endsWith(".ts")).sort(),
-		["CHANGELOG.md", "LICENSE", "README.md", "README_zh.md", "package.json"].sort(),
+		["CHANGELOG.md", "LICENSE", "README.md", "README_zh.md", "package.json", "schemas/settings.schema.json"].sort(),
 	);
 });
