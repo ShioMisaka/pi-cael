@@ -1,5 +1,5 @@
 import { msgSettings, showValue } from "../i18n/index.ts";
-import type { FileState, JsonObject } from "../store/json-file.ts";
+import type { FileState, JsonObject } from "../store/index.ts";
 import type { SettingTable } from "./defs.ts";
 import { CAEL_ROOT, LEGACY_ROOT } from "./paths.ts";
 import type { Issue } from "./resolve.ts";

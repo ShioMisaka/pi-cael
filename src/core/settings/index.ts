@@ -24,5 +24,6 @@ export {
 	scopeLayers,
 } from "./layers.ts";
 export { CAEL_ROOT, deleteLeaf, fullKey, getLeaf, LEGACY_ROOT, setLeaf } from "./paths.ts";
+export { type ReadOptions, readScopeFiles, settingsPaths } from "./read.ts";
 export { type Issue, type Origin, type Resolved, resolveTable } from "./resolve.ts";
 export { type Check, checkValue, FORMATS } from "./validate.ts";

@@ -1,4 +1,4 @@
-import type { JsonObject } from "../store/json-file.ts";
+import type { JsonObject } from "../store/index.ts";
 
 /** The root namespace Cael's own settings live under: `cael.<table>.<key>`. */
 export const CAEL_ROOT = "cael";

@@ -24,7 +24,9 @@ export {
 	oneOf,
 	type PairConstraint,
 	type Range,
+	type ReadOptions,
 	type Resolved,
+	readScopeFiles,
 	resolveTable,
 	type Scope,
 	type ScopeFiles,
@@ -37,10 +39,11 @@ export {
 	type SettingValue,
 	scopeLayers,
 	setLeaf,
+	settingsPaths,
 	str,
 	text,
 } from "./settings/index.ts";
-export { type FileState, formatJson, type JsonObject, parseJson } from "./store/json-file.ts";
+export { type FileState, formatJson, type JsonObject, parseJson, readJsonFile } from "./store/index.ts";
 export { bar, cleanName, fmtDuration, fmtTokens, glyph, ICONS, NF, statusRule } from "./text.ts";
 export {
 	type Brush,
