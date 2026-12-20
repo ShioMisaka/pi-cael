@@ -10,8 +10,8 @@ import {
 	settingsPaths,
 } from "../settings/index.ts";
 
-/** The one definition of cael.panel.language; the panel's table reuses it. */
-export const LANGUAGE_DEF: SettingDef<Lang> = oneOf({
+/** The one definition of cael.panel.language; the panel's table reuses it. The key stays literal so `ConfigOf` can nest it. */
+export const LANGUAGE_DEF: SettingDef<Lang, "language"> = oneOf({
 	key: "language",
 	default: "en",
 	options: ["en", "zh"],

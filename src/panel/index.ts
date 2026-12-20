@@ -1,0 +1,67 @@
+// The one facade of the panel: the entry, the tests and nothing else import its files directly (`test/boundaries.test.ts`).
+
+export { CATALOG, type CatalogEntry, STATUS_BAR_LEGACY_SOURCE, STATUS_BAR_SOURCE } from "./catalog.ts";
+export {
+	type Collected,
+	collect,
+	opened,
+	type PanelDeps,
+	packageSources,
+	refreshed,
+} from "./collect.ts";
+export { type PanelComponent, type PanelHost, panelComponent } from "./component.ts";
+export { completions, panelFeature } from "./feature.ts";
+export {
+	activeBindings,
+	type Binding,
+	type Env,
+	type Key,
+	type KeyNames,
+	keyName,
+	keyNamesOf,
+	type Literal,
+	labelled,
+	matches,
+	type PageModule,
+	pageModule,
+	printable,
+	registerMode,
+	registerPage,
+	rowCount,
+} from "./keys.ts";
+export { MANIFEST, type ManifestEntry } from "./manifest.ts";
+export { msgPanel } from "./messages.ts";
+export {
+	bodyHeight,
+	type Data,
+	type Entry,
+	entryOf,
+	type Hint,
+	init,
+	invalidPath,
+	legacyInEffect,
+	type Mode,
+	type Model,
+	type Page,
+	type Port,
+	pageEntry,
+	reloadCount,
+	type Scope,
+	type Task,
+} from "./model.ts";
+export { HOME, homeRows, matchesSearch, toggleTasks } from "./pages/home.ts";
+export { describe as describeHome, homeView, versionLabel } from "./pages/home-view.ts";
+export {
+	displayValue,
+	effectiveValue,
+	SETTINGS,
+	type SettingsRow,
+	settingsRows,
+	settingsView,
+	takesLine,
+} from "./pages/settings.ts";
+export { PANEL_TABLE, type PanelConfig } from "./settings.ts";
+export { accentOf, type Frame, type Mark, type Painter, paint, painterOf, type Span, spans } from "./ui/paint.ts";
+export { compact, fit, rule, wrap } from "./ui/text.ts";
+export { type Result, update } from "./update.ts";
+export { hintLine, narrow, view } from "./view.ts";

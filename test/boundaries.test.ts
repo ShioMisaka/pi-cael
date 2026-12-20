@@ -144,3 +144,24 @@ test("layers: the store may import settings at runtime, settings' runtime reach 
 		"the store holds the runtime edge and reaches settings only through src/core/settings/index.ts",
 	);
 });
+
+test("layers: the panel imports only its own folder, the core facade, the version constants, builtins and the peers, never a component", () => {
+	// The panel is one subsystem with one door, and it must never reach into a component: the manifest and
+	// the protocol are how it learns about them, so a component can change without the panel noticing.
+	for (const file of files.filter((f) => within(f, "src/panel"))) {
+		for (const spec of specifiersOf(file)) {
+			const peer = PEER_PACKAGES.some((name) => spec === name || spec.startsWith(`${name}/`));
+			const target = resolvesTo(file, spec);
+			const own = target?.startsWith("src/panel/") ?? false;
+			const allowed = target === "src/core/index.ts" || target === "src/version.ts";
+			assert.ok(
+				spec.startsWith("node:") || peer || own || allowed,
+				`${file} imports "${spec}": the panel imports only its own folder, src/core/index.ts, src/version.ts, node:* builtins and the peer packages`,
+			);
+			assert.ok(
+				target?.startsWith("src/components/") !== true,
+				`${file} imports "${spec}": the panel never imports a component`,
+			);
+		}
+	}
+});

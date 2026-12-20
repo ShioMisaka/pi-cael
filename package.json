@@ -4,13 +4,35 @@
   "description": "Prompt enhance, compact tool rows and attention alerts for pi, each a separately switchable entry, plus the /cael settings panel",
   "type": "module",
   "license": "MIT",
-  "author": { "name": "ShioMisaka", "url": "https://github.com/ShioMisaka" },
-  "repository": { "type": "git", "url": "git+https://github.com/ShioMisaka/pi-cael.git" },
+  "author": {
+    "name": "ShioMisaka",
+    "url": "https://github.com/ShioMisaka"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShioMisaka/pi-cael.git"
+  },
   "bugs": "https://github.com/ShioMisaka/pi-cael/issues",
   "homepage": "https://github.com/ShioMisaka/pi-cael#readme",
-  "engines": { "node": ">=22.19.0" },
-  "keywords": ["pi-package", "pi-extension", "settings", "panel", "pi"],
-  "files": ["entries", "src", "schemas", "README.md", "README_zh.md", "CHANGELOG.md", "LICENSE"],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "settings",
+    "panel",
+    "pi"
+  ],
+  "files": [
+    "entries",
+    "src",
+    "schemas",
+    "README.md",
+    "README_zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "node scripts/test.mjs",
@@ -29,5 +51,9 @@
     "proper-lockfile": "4.1.2",
     "typescript": "^7.0.0"
   },
-  "pi": { "extensions": [] }
+  "pi": {
+    "extensions": [
+      "./entries/panel.ts"
+    ]
+  }
 }

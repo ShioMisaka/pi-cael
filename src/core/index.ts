@@ -55,7 +55,9 @@ export {
 	send,
 	serializeTable,
 } from "./protocol/index.ts";
-export { fit, type Seg, seg } from "./segments.ts";
+// `closed`, `PRI`, `Row` and `renderRows` serve the status bar's three-row layout, which no Cael component needs yet;
+// they are facade names so the plugin never imports a core internal (test/boundaries.test.ts on both sides).
+export { closed, fit, PRI, type Row, renderRows, type Seg, seg } from "./segments.ts";
 export {
 	bool,
 	CAEL_ROOT,
@@ -113,17 +115,27 @@ export {
 	type WriteResult,
 	withFileLock,
 } from "./store/index.ts";
-export { bar, cleanName, fmtDuration, fmtTokens, glyph, ICONS, NF, statusRule } from "./text.ts";
+export { bar, cleanName, fmtDuration, fmtTokens, glyph, ICONS, type Icons, NF, statusRule } from "./text.ts";
 export {
 	type Brush,
 	blockBrush,
 	blockStyle,
+	FG_END,
 	frameColor,
+	type Piece,
 	plainBrush,
 	powerline,
 	safeFg,
 	tokenColor,
+	tonal,
 } from "./theme.ts";
-export { lowestThinkingLevel, type ReasoningCapable, THINKING_LEVELS, type ThinkingLevel } from "./thinking.ts";
-export { SYSTEM_TIMERS, type Timers } from "./timers.ts";
+export {
+	lowestThinkingLevel,
+	type ReasoningCapable,
+	rainbow,
+	THINKING_LEVELS,
+	type ThinkingLevel,
+	topThinkingLevel,
+} from "./thinking.ts";
+export { SYSTEM_TIMERS, type TimerHandle, type Timers } from "./timers.ts";
 export { CORE_VERSION } from "./version.ts";
