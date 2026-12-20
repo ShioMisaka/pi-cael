@@ -4,8 +4,13 @@ import { test } from "node:test";
 import { readScopeFiles, settingsPaths } from "../../../src/core/index.ts";
 
 test("settingsPaths: the user file is <agent dir>/settings.json and the project file is <cwd>/.pi/settings.json", (t) => {
+	// Restore rather than delete: a variable the runner already had must still be there for any later test.
+	const previous = process.env.PI_CODING_AGENT_DIR;
 	process.env.PI_CODING_AGENT_DIR = "/tmp/cael-test-agent";
-	t.after(() => delete process.env.PI_CODING_AGENT_DIR);
+	t.after(() => {
+		if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = previous;
+	});
 	assert.deepEqual(settingsPaths("/work/proj"), {
 		user: join("/tmp/cael-test-agent", "settings.json"),
 		project: join("/work/proj", ".pi", "settings.json"),
