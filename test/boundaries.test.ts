@@ -29,12 +29,15 @@ const SPECIFIER_PATTERNS = [
 	/\bimport\(\s*"([^"]+)"\s*\)/g, // dynamic imports
 ] as const;
 
-/** Every import specifier in a file: `from "…"`, `import "…"` and `import("…")`, including `import type` and `export … from`. */
-function specifiersOf(file: string): string[] {
-	const source = readFileSync(path.join(ROOT, file), "utf8");
+/** Every import specifier in a source text: `from "…"`, `import "…"` and `import("…")`, including `import type` and `export … from`. */
+function specifiersIn(source: string): string[] {
 	const found = new Set<string>();
 	for (const pattern of SPECIFIER_PATTERNS) for (const m of source.matchAll(pattern)) found.add(m[1]!);
 	return [...found];
+}
+
+function specifiersOf(file: string): string[] {
+	return specifiersIn(readFileSync(path.join(ROOT, file), "utf8"));
 }
 
 /** A relative specifier resolved to a repo-root-relative posix path, or `undefined` when it is a bare one. */
@@ -107,4 +110,37 @@ test("layers: a subsystem's internals are reached only through its index.ts", ()
 			}
 		}
 	}
+});
+
+test("layers: the store may import settings at runtime, settings' runtime reach into the store is the pure reader", () => {
+	// The store's write path calls the settings helpers, so the runtime edge points one way: store → settings.
+	// The settings side borrows the store's types as `import type`, and its one runtime import is the pure
+	// JSON reader; if a settings module ever reached the lock or the writer, a pure read could take locks
+	// and write, and the safe direction the store's own write relies on would be gone.
+	const READ_SIDE = new Set(["readJsonFile"]);
+	for (const file of files.filter((f) => within(f, "src/core/settings"))) {
+		const source = readFileSync(path.join(ROOT, file), "utf8");
+		// `import type` and `export type` are erased at runtime, so stripping them leaves the runtime graph;
+		// what remains must name the reader and nothing else from the store.
+		const runtime = source.replaceAll(/^(?:import|export)\s+type\s[^;]*;/gm, "");
+		for (const names of runtime.matchAll(/(?:import|export)\s*\{([^}]*)\}\s*from\s*"[^"]*\/store\/index\.ts"/g)) {
+			for (const imported of names[1]!.split(",")) {
+				const name = imported
+					.trim()
+					.replace(/^type\s+/, "")
+					.split(" as ")[0]!
+					.trim();
+				if (name === "") continue;
+				assert.ok(
+					READ_SIDE.has(name),
+					`${file} imports "${name}" from the store at runtime: settings' runtime reach is the pure reader`,
+				);
+			}
+		}
+	}
+	// The one runtime edge the other way must exist, and it must take the settings helpers through their facade.
+	assert.ok(
+		specifiersOf("src/core/store/settings-store.ts").includes("../settings/index.ts"),
+		"the store holds the runtime edge and reaches settings only through src/core/settings/index.ts",
+	);
 });

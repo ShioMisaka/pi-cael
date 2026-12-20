@@ -43,7 +43,24 @@ export {
 	str,
 	text,
 } from "./settings/index.ts";
-export { type FileState, formatJson, type JsonObject, parseJson, readJsonFile } from "./store/index.ts";
+export {
+	type FileState,
+	formatJson,
+	type JsonObject,
+	LockBusyError,
+	type LockIo,
+	type LockPolicy,
+	openSettingsStore,
+	PI_LOCK,
+	parseJson,
+	readJsonFile,
+	type SettingsStore,
+	type StoreIo,
+	type StoreOptions,
+	type WriteFailure,
+	type WriteResult,
+	withFileLock,
+} from "./store/index.ts";
 export { bar, cleanName, fmtDuration, fmtTokens, glyph, ICONS, NF, statusRule } from "./text.ts";
 export {
 	type Brush,
