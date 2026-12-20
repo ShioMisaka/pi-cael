@@ -92,6 +92,7 @@ export {
 	setLeaf,
 	settingsPaths,
 	str,
+	tableProblems,
 	text,
 } from "./settings/index.ts";
 export {

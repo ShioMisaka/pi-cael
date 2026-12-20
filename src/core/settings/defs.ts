@@ -155,3 +155,35 @@ export const defineTable = <const S extends readonly SettingDef[]>(
 	constraints: input.constraints ?? [],
 	settings: input.settings,
 });
+
+/** What is wrong with a table as authored — for tests: every table's test asserts this is empty. Never thrown at definition time, because a table is evaluated while pi loads an entry. */
+export function tableProblems(table: SettingTable): string[] {
+	const problems: string[] = [];
+	const leafKeys = table.settings.map((def) => def.key);
+	// A self-named pair is the whole problem — the unknown part is implied — so it skips the per-key check below.
+	for (const constraint of table.constraints) {
+		const [first, second] = constraint.keys;
+		if (first === second) {
+			problems.push(`constraint names "${first}" twice`);
+			continue;
+		}
+		for (const key of constraint.keys) {
+			if (!leafKeys.includes(key)) problems.push(`constraint names unknown key "${key}"`);
+		}
+	}
+	// A dotted prefix silently clobbers the deeper leaf in the resolver's nest, so name both ends of the collision.
+	const distinct = [...new Set(leafKeys)];
+	for (const outer of distinct) {
+		for (const inner of distinct) {
+			if (outer !== inner && inner.startsWith(`${outer}.`))
+				problems.push(`key "${outer}" is a prefix of "${inner}"`);
+		}
+	}
+	// Map keys keep first-declaration order, so each duplicated key is named once, in the order it was declared.
+	const counts = new Map<string, number>();
+	for (const key of leafKeys) counts.set(key, (counts.get(key) ?? 0) + 1);
+	for (const [key, count] of counts) {
+		if (count > 1) problems.push(`key "${key}" is declared twice`);
+	}
+	return problems;
+}

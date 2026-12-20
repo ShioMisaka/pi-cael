@@ -13,6 +13,7 @@ export {
 	type SettingType,
 	type SettingValue,
 	str,
+	tableProblems,
 	text,
 } from "./defs.ts";
 export {
