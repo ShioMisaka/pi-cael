@@ -9,6 +9,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - Side effects go through injection: a boundary takes a `deps` object whose keys default to their `SYSTEM_*` implementations, and tests pass fakes through it. A new boundary follows that shape.
 - The layers of roadmap §A.3 hold and each subsystem exposes one facade; `test/boundaries.test.ts` enforces the rule no tool checks — nothing outside a subsystem imports its internal files directly.
 - Stateful runtime lives in a controller, never in a facade or an entry. A feature is a `FeatureSpec` run through `runFeature`, and the stateful runtime lives in the controller `create` returns — never in the host or an entry.
+- A component is a `FeatureSpec` handed to `runFeature`: `settings.ts` holds its table, `feature.ts` its pi wiring, `controller.ts` is its `FeatureRuntime`; it reads settings only through `handle.config()` and never opens the files itself.
 - An entry file imports only the guard, its feature's `settings.ts` and `src/version.ts`; the feature itself loads inside `start()` through a dynamic `import()`. pi exits when an extension throws while loading, so a module that throws while evaluating must throw inside the guarded `start()`, where it becomes a notice, not a dead pi.
 - A file under `src/` or `entries/` aims for 200 lines.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full English sentences, never what the code does.
