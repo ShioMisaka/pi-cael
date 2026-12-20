@@ -23,7 +23,7 @@ export function getLeaf(root: unknown, path: string): unknown {
  * value that is no object. Reading own keys only keeps a walk from reaching through a prototype.
  */
 const ownBranch = (node: unknown, key: string): Record<string, unknown> | undefined =>
-	isBranch(node) && isBranch(node[key]) && Object.hasOwn(node, key) ? node[key] : undefined;
+	isBranch(node) && Object.hasOwn(node, key) && isBranch(node[key]) ? node[key] : undefined;
 
 /**
  * A new object with one entry set: an existing key keeps its place, a new one is appended. A computed key in a
