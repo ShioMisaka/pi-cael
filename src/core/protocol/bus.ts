@@ -23,9 +23,15 @@ export function onMessage<M>(
 	handler: (message: M) => void,
 ): () => void {
 	// The decoder is the trust boundary: whatever it rejects is dropped before the handler can see it, so a
-	// malformed emit from any extension never reaches feature code.
+	// malformed emit from any extension never reaches feature code. A throw is a reject too: a peer can emit
+	// a live object whose getter throws, and that must not throw into pi's dispatch.
 	return bus.on(channel, (data) => {
-		const message = decode(data);
+		let message: M | null;
+		try {
+			message = decode(data);
+		} catch {
+			return;
+		}
 		if (message !== null) handler(message);
 	});
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Bus, busOf, onMessage, requestId, send } from "../../../src/core/protocol/bus.ts";
 import { CHANNELS } from "../../../src/core/protocol/contract.ts";
-import { decodeQuery } from "../../../src/core/protocol/decode.ts";
+import { decodeQuery, decodeRegister } from "../../../src/core/protocol/decode.ts";
 
 /** A tiny stand-in for pi's event bus: handlers are recorded per channel and `emit` runs them synchronously. */
 function fakeBus(): Bus {
@@ -29,6 +29,32 @@ test("bus: onMessage drops what its decoder rejects and can be unsubscribed", ()
 	off();
 	bus.emit(CHANNELS.query, { protocol: 1, requestId: "b", panelVersion: "0.1.0" });
 	assert.deepEqual(seen, ["a"]);
+});
+
+test("bus: a message whose decoding throws is dropped without rejecting the dispatch", () => {
+	const seen: string[] = [];
+	const bus = fakeBus();
+	onMessage(bus, CHANNELS.register, decodeRegister, (m) => seen.push(m.id));
+	// A live object with a throwing getter is indistinguishable from data on the bus: the dispatch survives it.
+	const hostile: Record<string, unknown> = {
+		protocol: 1,
+		id: "hostile",
+		kind: "plugin",
+		version: "1.0.0",
+		status: "ok",
+		table: {},
+		enabled: true,
+		inUse: {},
+		loaded: {},
+	};
+	Object.defineProperty(hostile, "title", {
+		enumerable: true,
+		get() {
+			throw new Error("boom");
+		},
+	});
+	assert.doesNotThrow(() => bus.emit(CHANNELS.register, hostile));
+	assert.deepEqual(seen, []);
 });
 
 test("bus: busOf wraps pi.events so send emits the message whole through it", () => {

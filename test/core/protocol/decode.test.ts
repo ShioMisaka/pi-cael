@@ -44,6 +44,18 @@ const MESSAGES = {
 		inUse: {},
 		loaded: {},
 	},
+	// An ok register must answer with its table; the same register errored may come without one.
+	okRegisterWithoutTable: {
+		protocol: 1,
+		id: "no-table",
+		kind: "component",
+		title: { en: "No table" },
+		version: "1.0.0",
+		status: "ok",
+		enabled: true,
+		inUse: {},
+		loaded: {},
+	},
 	apply: { requestId: "q1", target: "status-bar", reason: "edit" },
 	applied: {
 		id: "status-bar",
@@ -95,6 +107,20 @@ test("decode: a missing or mistyped field makes the message null", () => {
 	assert.equal(decodeAction({ ...MESSAGES.action, args: { deep: { x: 1 } } }), null);
 	assert.equal(decodeActionDone({ ...MESSAGES.actionDone, status: {} }), null);
 	assert.equal(decodeOpen({ requestId: "q2" }), null);
+	// A constraint kind the engine does not implement would be honored as always violated, resetting both
+	// leaves on every resolve; the table is refused, and the pair of keys must be exactly two.
+	const badHolds = {
+		...MESSAGES.register,
+		table: { ...TABLE, constraints: [{ keys: ["a", "b"], holds: "x", message: { en: "m" } }] },
+	};
+	assert.equal(decodeRegister(badHolds), null);
+	const threeKeys = {
+		...MESSAGES.register,
+		table: { ...TABLE, constraints: [{ keys: ["a", "b", "c"], holds: "at-most", message: { en: "m" } }] },
+	};
+	assert.equal(decodeRegister(threeKeys), null);
+	// An ok register without a readable table answers nothing; the errored twin above still decodes.
+	assert.equal(decodeRegister(MESSAGES.okRegisterWithoutTable), null);
 
 	// Nothing throws on garbage: every decoder answers null for whatever is not its message.
 	for (const garbage of [null, 42, "cael", [], {}]) {

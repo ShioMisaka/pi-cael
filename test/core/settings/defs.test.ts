@@ -9,7 +9,7 @@ test("defineTable: the builders tag rows with the wire type names of contract C-
 		title: { en: "Tags" },
 		summary: { en: "One row per builder." },
 		settings: [
-			bool({ key: "a", default: true, label: { en: "A" }, description: { en: "" } }),
+			bool({ key: "a", default: true, requiresReload: true, label: { en: "A" }, description: { en: "" } }),
 			int({ key: "b", default: 1, range: { min: 0, max: 2, step: 1 }, label: { en: "B" }, description: { en: "" } }),
 			oneOf({ key: "c", default: "x", options: ["x", "y"], label: { en: "C" }, description: { en: "" } }),
 			str({ key: "d", default: "", label: { en: "D" }, description: { en: "" } }),
@@ -20,6 +20,8 @@ test("defineTable: the builders tag rows with the wire type names of contract C-
 		table.settings.map((def) => def.type),
 		["boolean", "integer", "enum", "string", "text"],
 	);
+	// A builder row carries requiresReload through to the declaration: changing it takes effect only after /reload (B10).
+	assert.equal(table.settings[0]!.requiresReload, true);
 });
 
 test("defineTable: the config type follows the leaf keys, nested ones included", () => {

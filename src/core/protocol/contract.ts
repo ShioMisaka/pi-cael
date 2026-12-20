@@ -31,7 +31,8 @@ export interface Descriptor {
 	source?: string;
 	commands?: readonly { name: string; description: string }[];
 	actions?: readonly { id: string; label: Localized }[];
-	table: SerializedTable;
+	/** Absent when the entry failed to load; only an ok register answers with one. */
+	table?: SerializedTable;
 }
 
 export interface QueryMessage {
@@ -40,13 +41,24 @@ export interface QueryMessage {
 	panelVersion: string;
 }
 
-export interface RegisterMessage extends Descriptor {
-	status: EntryStatus;
-	error?: Localized;
-	enabled: boolean;
-	inUse: Readonly<Record<string, SettingValue>>;
-	loaded: Readonly<Record<string, SettingValue>>;
-}
+/** The register answer, honest about which status carries what: only an ok entry has a table, only an errored one an error. */
+export type RegisterMessage = Descriptor &
+	(
+		| {
+				status: "ok";
+				table: SerializedTable;
+				enabled: boolean;
+				inUse: Readonly<Record<string, SettingValue>>;
+				loaded: Readonly<Record<string, SettingValue>>;
+		  }
+		| {
+				status: "error";
+				error?: Localized;
+				enabled: boolean;
+				inUse: Readonly<Record<string, SettingValue>>;
+				loaded: Readonly<Record<string, SettingValue>>;
+		  }
+	);
 
 export interface ApplyMessage {
 	requestId: string;

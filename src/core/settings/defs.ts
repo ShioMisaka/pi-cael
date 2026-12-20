@@ -29,6 +29,8 @@ export interface SettingDef<T extends SettingValue = SettingValue, K extends str
 	readonly legacy?: readonly string[];
 	/** A user-only setting never reads from or writes to the Project scope (C5). */
 	readonly userOnly?: boolean;
+	/** Changing it takes effect only after /reload (B10). */
+	readonly requiresReload?: boolean;
 	readonly label: Localized;
 	readonly description: Localized;
 }
@@ -37,6 +39,7 @@ export interface SettingDef<T extends SettingValue = SettingValue, K extends str
 interface SettingCommon {
 	readonly legacy?: readonly string[];
 	readonly userOnly?: boolean;
+	readonly requiresReload?: boolean;
 	readonly label: Localized;
 	readonly description: Localized;
 }

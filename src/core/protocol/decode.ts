@@ -90,14 +90,15 @@ export function isSerializedTable(data: unknown): data is SerializedTable {
 		if (def.userOnly !== undefined && typeof def.userOnly !== "boolean") return false;
 		if (def.legacy !== undefined && !isStringArray(def.legacy)) return false;
 	}
-	// The engine reads only the first two keys and honors only holds "at-most"; anything stringlier shaped
-	// than that degrades to a constraint that never fires, which is safe, so stay lenient here.
+	// A constraint kind the engine does not implement must be refused, not tolerated: resolveTable honors
+	// only "at-most" and treats any other holds as always violated, resetting both leaves and pushing two
+	// bogus issues on every resolve. The keys must be exactly the pair the rule judges.
 	if (data.constraints !== undefined) {
 		if (!Array.isArray(data.constraints)) return false;
 		for (const constraint of data.constraints) {
 			if (!isRecord(constraint)) return false;
-			if (!isStringArray(constraint.keys)) return false;
-			if (typeof constraint.holds !== "string") return false;
+			if (!isStringArray(constraint.keys) || constraint.keys.length !== 2) return false;
+			if (constraint.holds !== "at-most") return false;
 			if (!isLocalizedString(constraint.message)) return false;
 		}
 	}
@@ -131,12 +132,18 @@ export function decodeRegister(data: unknown): RegisterMessage | null {
 			if (!isRecord(action) || typeof action.id !== "string" || !isLocalizedString(action.label)) return null;
 		}
 	}
-	// An errored entry registers without a table; a present one must be a table the resolver can read.
-	if (data.table !== undefined && !isSerializedTable(data.table)) return null;
 	if (data.status !== "ok" && data.status !== "error") return null;
 	if (data.error !== undefined && !isLocalizedString(data.error)) return null;
 	if (typeof data.enabled !== "boolean") return null;
 	if (!isValueMap(data.inUse) || !isValueMap(data.loaded)) return null;
+	// Which status carries a table is the contract: an ok entry answers with a readable one — without or
+	// malformed it is dropped, so the panel never reads settings off an entry that cannot resolve them —
+	// while an errored entry has no table to give and is listed as errored, not lost.
+	if (data.status === "ok") {
+		if (data.table === undefined || !isSerializedTable(data.table)) return null;
+	} else if (data.table !== undefined && !isSerializedTable(data.table)) {
+		return null;
+	}
 	return asMessage<RegisterMessage>(data);
 }
 
