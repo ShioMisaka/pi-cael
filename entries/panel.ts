@@ -1,5 +1,5 @@
 import { type EntrySpec, guardedEntry } from "../src/core/index.ts";
-import { PANEL_TABLE } from "../src/panel/index.ts";
+import { PANEL_TABLE } from "../src/panel/settings.ts";
 import { CAEL_VERSION, MIN_PI_VERSION } from "../src/version.ts";
 
 const spec: EntrySpec = {

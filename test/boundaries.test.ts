@@ -145,7 +145,9 @@ test("entries: an entry imports only the core facade, the version constants and 
 				target === "src/version.ts" ||
 				target === `src/components/${name}/index.ts` ||
 				target === `src/components/${name}/settings.ts` ||
-				// The panel is a subsystem of its own: its facade is the table its entry shows the guard.
+				// The panel's table lives in its own file, which imports nothing but the core; its facade is the
+				// feature the entry loads late, like a component's.
+				target === "src/panel/settings.ts" ||
 				(name === "panel" && target === "src/panel/index.ts");
 			assert.ok(
 				allowed,
