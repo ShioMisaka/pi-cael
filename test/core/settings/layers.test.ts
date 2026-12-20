@@ -1,21 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-	type FileState,
-	type JsonObject,
-	mergedLayers,
-	type ScopeFiles,
-	scopeLayers,
-} from "../../../src/core/index.ts";
-import { SAMPLE } from "../../support/tables.ts";
-
-const ok = (root: JsonObject): FileState => ({ status: "ok", root });
-
-const files = (user: FileState, project: ScopeFiles["project"] = { status: "missing" }): ScopeFiles => ({
-	paths: { user: "/home/u/.pi/agent/settings.json", project: "/repo/.pi/settings.json" },
-	user,
-	project,
-});
+import { type FileState, mergedLayers, scopeLayers } from "../../../src/core/index.ts";
+import { files, ok } from "../../support/files.ts";
+import { LEGACY_ELSEWHERE, SAMPLE } from "../../support/tables.ts";
 
 test("scopeLayers: Project precedes User, new keys precede legacy, and an untrusted or missing project file adds no layer", () => {
 	const both = files(
@@ -35,7 +22,13 @@ test("scopeLayers: Project precedes User, new keys precede legacy, and an untrus
 	);
 	assert.deepEqual(
 		found.layers.map((l) => l.root),
-		[{ c: 3 }, { a: 1 }, { d: 4 }, { b: 2 }],
+		[
+			{ c: 3 },
+			{ a: 1 },
+			// A legacy layer's root is the scope's whole piPrism object, not piPrism.<id>'s content.
+			{ sample: { d: 4 } },
+			{ sample: { b: 2 } },
+		],
 	);
 
 	// An untrusted project file adds no layer and no issue.
@@ -71,6 +64,37 @@ test("scopeLayers: a namespace or legacy root that is not an object drops that l
 	assert.match(legacyRoot.issues[0]!.message.en ?? "", /piPrism/);
 });
 
+test("scopeLayers: a legacy layer's root is the whole piPrism object, whatever the table's id", () => {
+	const piPrism = { enabled: false, context: { warn: 77 }, sample: { ctx: { turns: 5 } } };
+	// The status-bar table has no `piPrism.statusBar` namespace at all, yet its legacy keys are found.
+	const elsewhere = scopeLayers(LEGACY_ELSEWHERE, files(ok({ piPrism })));
+	assert.deepEqual(
+		elsewhere.layers.map((l) => [l.scope, l.legacy]),
+		[["user", true]],
+	);
+	assert.deepEqual(elsewhere.layers[0]!.root, piPrism);
+	// The sample table reads the very same root, though its id happens to match the legacy name.
+	const sample = scopeLayers(SAMPLE, files(ok({ piPrism })));
+	assert.deepEqual(
+		sample.layers.map((l) => [l.scope, l.legacy]),
+		[["user", true]],
+	);
+	assert.deepEqual(sample.layers[0]!.root, piPrism);
+});
+
+test("scopeLayers: a piPrism root that is not an object is one issue naming piPrism and no legacy layer", () => {
+	const found = scopeLayers(LEGACY_ELSEWHERE, files(ok({ cael: { statusBar: { enabled: true } }, piPrism: 5 })));
+	// The new layer survives; only the legacy pass is dropped.
+	assert.deepEqual(
+		found.layers.map((l) => [l.scope, l.legacy]),
+		[["user", false]],
+	);
+	assert.equal(found.issues.length, 1);
+	assert.equal(found.issues[0]!.key, "");
+	assert.match(found.issues[0]!.message.en ?? "", /piPrism/);
+	assert.match(found.issues[0]!.message.zh ?? "", /piPrism/);
+});
+
 test("scopeLayers: an unparsable file is one issue naming the file", () => {
 	const broken: FileState = { status: "invalid", reason: "syntax", error: "Unexpected token" };
 	const found = scopeLayers(SAMPLE, files(broken));
@@ -82,7 +106,8 @@ test("scopeLayers: an unparsable file is one issue naming the file", () => {
 });
 
 test("mergedLayers: pi's merged settings form one User layer per root, new keys first", () => {
-	const layers = mergedLayers(SAMPLE, { cael: { sample: { a: 1 } }, piPrism: { sample: { b: 2 } } });
+	const piPrism = { enabled: false, context: { warn: 77 } };
+	const layers = mergedLayers(LEGACY_ELSEWHERE, { cael: { statusBar: { a: 1 } }, piPrism });
 	assert.equal(layers.length, 2);
 	assert.deepEqual(
 		layers.map((l) => [l.scope, l.legacy]),
@@ -91,14 +116,19 @@ test("mergedLayers: pi's merged settings form one User layer per root, new keys 
 			["user", true],
 		],
 	);
+	// The new layer is the table's namespace; the legacy layer is the whole piPrism object.
 	assert.deepEqual(
 		layers.map((l) => l.root),
-		[{ a: 1 }, { b: 2 }],
+		[{ a: 1 }, piPrism],
 	);
-	// A missing or non-object namespace is simply skipped.
+	// A missing or non-object root is simply skipped.
 	assert.deepEqual(
-		mergedLayers(SAMPLE, { piPrism: { sample: { b: 2 } } }).map((l) => l.legacy),
+		mergedLayers(LEGACY_ELSEWHERE, { piPrism }).map((l) => l.legacy),
 		[true],
 	);
-	assert.deepEqual(mergedLayers(SAMPLE, {}), []);
+	assert.deepEqual(
+		mergedLayers(LEGACY_ELSEWHERE, { cael: { statusBar: { a: 1 } }, piPrism: 5 }).map((l) => l.legacy),
+		[false],
+	);
+	assert.deepEqual(mergedLayers(LEGACY_ELSEWHERE, {}), []);
 });

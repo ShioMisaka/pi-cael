@@ -20,7 +20,7 @@ export interface ScopeFiles {
 	readonly project: FileState | { readonly status: "untrusted" };
 }
 
-/** One namespace (`cael.<id>` or `piPrism.<id>`) of one scope, ready for the resolver's walk. */
+/** One namespace of one scope, ready for the resolver's walk: a new layer's root is `cael.<id>`'s content, while a legacy layer's root is the scope's whole `piPrism` object — the old keys sit directly under it, so a row's `legacy` paths are read relative to that root. */
 export interface SettingLayer {
 	readonly scope: Scope;
 	readonly legacy: boolean;
@@ -33,15 +33,11 @@ const isBranch = (value: unknown): value is Record<string, unknown> =>
 /**
  * Builds the walk order — new keys in Project, then User, then the legacy roots — and reports what it had
  * to skip: an unparsable file once per scope, a root or namespace that is not an object once per layer.
+ * The new pass reads `cael.<table.id>`'s content; the legacy pass reads the scope's whole `piPrism` object,
+ * because the old keys live directly under `piPrism` whatever the table is called now.
  */
-export function scopeLayers(
-	table: SettingTable,
-	files: ScopeFiles,
-): {
-	readonly layers: readonly SettingLayer[];
-	readonly issues: readonly Issue[];
-} {
-	const issues: Issue[] = [];
+/** The scopes whose file could be read, in walk order; a file that cannot be parsed is one issue per scope here. */
+function readableScopes(files: ScopeFiles, issues: Issue[]): Array<{ scope: Scope; root: JsonObject }> {
 	const scopes: Array<{ scope: Scope; root: JsonObject }> = [];
 	for (const scope of ["project", "user"] as const) {
 		const file = scope === "project" ? files.project : files.user;
@@ -59,14 +55,41 @@ export function scopeLayers(
 		}
 		scopes.push({ scope, root: file.root });
 	}
+	return scopes;
+}
+
+export function scopeLayers(
+	table: SettingTable,
+	files: ScopeFiles,
+): {
+	readonly layers: readonly SettingLayer[];
+	readonly issues: readonly Issue[];
+} {
+	const issues: Issue[] = [];
+	const scopes = readableScopes(files, issues);
 	const layers: SettingLayer[] = [];
 	for (const legacy of [false, true] as const) {
-		const name = legacy ? LEGACY_ROOT : CAEL_ROOT;
 		for (const { scope, root } of scopes) {
-			const space = root[name];
+			if (legacy) {
+				// The old keys sit directly under piPrism, so the whole object is the layer — there is no per-table namespace.
+				const space = root[LEGACY_ROOT];
+				if (space === undefined) continue;
+				if (!isBranch(space)) {
+					issues.push({
+						key: "",
+						scope,
+						legacy,
+						message: msgSettings.expectedObject(LEGACY_ROOT, showValue(space)),
+					});
+					continue;
+				}
+				layers.push({ scope, legacy, root: space });
+				continue;
+			}
+			const space = root[CAEL_ROOT];
 			if (space === undefined) continue;
 			if (!isBranch(space)) {
-				issues.push({ key: "", scope, legacy, message: msgSettings.expectedObject(name, showValue(space)) });
+				issues.push({ key: "", scope, legacy, message: msgSettings.expectedObject(CAEL_ROOT, showValue(space)) });
 				continue;
 			}
 			const namespace = space[table.id];
@@ -76,7 +99,7 @@ export function scopeLayers(
 					key: "",
 					scope,
 					legacy,
-					message: msgSettings.expectedObject(`${name}.${table.id}`, showValue(namespace)),
+					message: msgSettings.expectedObject(`${CAEL_ROOT}.${table.id}`, showValue(namespace)),
 				});
 				continue;
 			}
@@ -86,15 +109,14 @@ export function scopeLayers(
 	return { layers, issues };
 }
 
-/** pi hands extensions its merged settings; the table's two namespaces become one User layer each, new first. */
+/** pi hands extensions its merged settings; the table's `cael.<id>` and the whole `piPrism` become one User layer each, new first. */
 export function mergedLayers(table: SettingTable, settings: JsonObject): readonly SettingLayer[] {
 	const layers: SettingLayer[] = [];
-	for (const legacy of [false, true] as const) {
-		const space = settings[legacy ? LEGACY_ROOT : CAEL_ROOT];
-		if (!isBranch(space)) continue;
-		const namespace = space[table.id];
-		if (!isBranch(namespace)) continue;
-		layers.push({ scope: "user", legacy, root: namespace });
-	}
+	const cael = settings[CAEL_ROOT];
+	const namespace = isBranch(cael) ? cael[table.id] : undefined;
+	if (isBranch(namespace)) layers.push({ scope: "user", legacy: false, root: namespace });
+	// The legacy layer carries the whole piPrism object, matching what scopeLayers hands the resolver.
+	const piPrism = settings[LEGACY_ROOT];
+	if (isBranch(piPrism)) layers.push({ scope: "user", legacy: true, root: piPrism });
 	return layers;
 }

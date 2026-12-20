@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type JsonObject, resolveTable, type Scope, type SettingLayer } from "../../../src/core/index.ts";
-import { SAMPLE } from "../../support/tables.ts";
+import { type JsonObject, resolveTable, type Scope, type SettingLayer, scopeLayers } from "../../../src/core/index.ts";
+import { files, ok } from "../../support/files.ts";
+import { LEGACY_ELSEWHERE, SAMPLE } from "../../support/tables.ts";
 
 const layer = (scope: Scope, root: JsonObject, legacy = false): SettingLayer => ({ scope, legacy, root });
 const one = (root: JsonObject, layers: SettingLayer[] = [layer("user", root)]) => resolveTable(SAMPLE, layers);
@@ -95,4 +96,15 @@ test("resolve: modified lists exactly the values that differ from their default,
 	assert.deepEqual(r.modified, ["enabled", "ctx.turns"]);
 	// A leaf written as its default is not modified, yet its origin is set.
 	assert.deepEqual(r.origins.volume, { kind: "set", scope: "project", legacy: false });
+});
+
+test("resolve: a legacy key under piPrism is read for a table whose id differs from the legacy name", () => {
+	// End to end through the only real producer: the status-bar table's legacy keys sit directly under piPrism,
+	// though its id is `statusBar`, so the legacy layer's root must be the whole piPrism object.
+	const { layers } = scopeLayers(LEGACY_ELSEWHERE, files(ok({ piPrism: { enabled: false, context: { warn: 77 } } })));
+	const r = resolveTable(LEGACY_ELSEWHERE, layers);
+	assert.equal(r.values.enabled, false);
+	assert.equal(r.values.context.warn, 77);
+	assert.deepEqual(r.origins.enabled, { kind: "set", scope: "user", legacy: true });
+	assert.deepEqual(r.origins["context.warn"], { kind: "set", scope: "user", legacy: true });
 });

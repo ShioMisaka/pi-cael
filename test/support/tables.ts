@@ -69,3 +69,27 @@ export const SAMPLE = defineTable({
 		}),
 	],
 });
+
+/** A table whose legacy keys live under another name: its legacy paths sit directly under `piPrism`, not under its id. */
+export const LEGACY_ELSEWHERE = defineTable({
+	id: "statusBar",
+	title: L("Status bar", "状态栏"),
+	summary: L("A table whose legacy keys live under another name.", "旧键在别的名字下的声明表。"),
+	settings: [
+		int({
+			key: "context.warn",
+			default: 50,
+			range: range(0, 100, 1),
+			legacy: ["context.warn"],
+			label: L("Warn", "警告"),
+			description: L("Warn percent.", "警告百分比。"),
+		}),
+		bool({
+			key: "enabled",
+			default: true,
+			legacy: ["enabled"],
+			label: L("Enabled", "开关"),
+			description: L("On or off.", "开或关。"),
+		}),
+	],
+});
