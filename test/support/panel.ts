@@ -259,6 +259,7 @@ export function sampleData(options: SampleOptions = {}): Data {
 		paths: SAMPLE_PATHS,
 		caelVersion: "0.1.0",
 		piVersion: "1.10.0",
+		packages: [],
 		busy: options.busy ?? false,
 		readOnly: files.user.status === "invalid" || files.project.status === "invalid",
 	};
@@ -352,6 +353,8 @@ export async function panelRig(
 		features?: readonly FeatureSpec<unknown>[];
 		/** Keep the one-time welcome page; by default it is marked as seen so a test lands on its target. */
 		fresh?: boolean;
+		/** Runs after the welcome marker and before any feature is wired: files, settings, installed packages. */
+		before?: (rig: Rig) => void;
 	} = {},
 ): Promise<PanelRig> {
 	const rig = createRig(t, options);
@@ -387,6 +390,7 @@ export async function panelRig(
 		},
 	});
 	if (!options.fresh) rig.writeUser({ cael: { panel: { welcomeShown: true } } });
+	options.before?.(rig);
 	// pi's real theme, so the painted frames are the ones a terminal would show.
 	const theme = await realTheme("dark");
 	runFeature(rig.pi, panelFeature({ timers: rig.timers, collectMs: 150 }));

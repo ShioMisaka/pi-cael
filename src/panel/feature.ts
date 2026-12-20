@@ -6,6 +6,7 @@ import {
 	CHANNELS,
 	decodeActionDone,
 	type FeatureSpec,
+	getLeaf,
 	type Level,
 	notify,
 	onMessage,
@@ -23,6 +24,8 @@ import { type Env, keyNamesOf } from "./keys.ts";
 import { MANIFEST } from "./manifest.ts";
 import { msgPanel } from "./messages.ts";
 import { init, type Port, reloadCount } from "./model.ts";
+import { startupNotices } from "./notices.ts";
+import { panelEntry } from "./pages/about.ts";
 import { PANEL_TABLE, type PanelConfig } from "./settings.ts";
 import { painterOf } from "./ui/paint.ts";
 
@@ -80,7 +83,7 @@ async function show(
 	args: string,
 	deps: PanelDeps,
 	busy: () => boolean,
-	config: PanelConfig,
+	session: { welcomeSeen: boolean },
 ): Promise<void> {
 	const store = openSettingsStore({
 		cwd: ctx.cwd,
@@ -90,7 +93,16 @@ async function show(
 	});
 	const run = (): Promise<Collected> => collect(pi, ctx, { ...deps, busy: busy() });
 	const collected = await run();
-	const model = opened(refreshed(init(collected.data, args, config.language, config.welcomeShown), collected));
+	// The panel's own two settings are read from the files as they are now, not from what the session
+	// started with: the welcome may have been seen in an earlier opening of this very session.
+	const own = panelEntry({ ...init(collected.data, "", "en", true), data: collected.data }).resolved?.values;
+	// A broken or hand-rewritten file must not bring the welcome back within a session: once the page was
+	// left, the session remembers, and the file only adds to that.
+	const language = getLeaf(own, "language");
+	session.welcomeSeen ||= getLeaf(own, "welcomeShown") === true;
+	const model = opened(
+		refreshed(init(collected.data, args, language === "zh" ? "zh" : "en", session.welcomeSeen), collected),
+	);
 	let component: PanelComponent | undefined;
 	let done: ((value: undefined) => void) | undefined;
 	const close = (): void => {
@@ -133,6 +145,7 @@ async function show(
 			return component;
 		}, OVERLAY);
 	} finally {
+		if (component?.model.page.kind !== "welcome") session.welcomeSeen = true;
 		component?.dispose();
 	}
 	// A reload-bound change outlives the panel; a toast is what reminds the user of it (B10).
@@ -143,7 +156,7 @@ async function show(
 /** The panel as one feature: switched by nothing, registered always, answering the protocol like any entry. */
 export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelConfig> {
 	const options: PanelDeps = { ...DEFAULTS, ...deps };
-	const state = { open: false, busy: false };
+	const state = { open: false, busy: false, welcomeSeen: false, api: undefined as ExtensionAPI | undefined };
 	return {
 		descriptor: {
 			id: "panel",
@@ -154,6 +167,7 @@ export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelCo
 		},
 		table: PANEL_TABLE,
 		factory: (pi) => {
+			state.api = pi;
 			pi.on("agent_start", () => {
 				state.busy = true;
 			});
@@ -163,7 +177,7 @@ export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelCo
 		},
 		entryPoints: {
 			when: "always",
-			register: (pi, host) => {
+			register: (pi) => {
 				pi.registerCommand("cael", {
 					description: COMMAND_DESCRIPTION,
 					handler: async (args, ctx) => {
@@ -171,7 +185,7 @@ export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelCo
 						// One overlay at a time: a second `/cael` while it is open does nothing.
 						state.open = true;
 						try {
-							await show(pi, ctx, args, options, () => state.busy, host.config());
+							await show(pi, ctx, args, options, () => state.busy, state);
 						} finally {
 							state.open = false;
 						}
@@ -180,6 +194,12 @@ export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelCo
 				});
 			},
 		},
-		create: () => ({}),
+		// The panel is always on, so its runtime starts with every session: that is where the two startup
+		// notices are decided. The host does not await the hook, so the notices see to their own errors.
+		create: () => ({
+			start: (ctx) => {
+				if (state.api !== undefined) void startupNotices(state.api, ctx, { ...options, busy: state.busy });
+			},
+		}),
 	};
 }

@@ -33,7 +33,8 @@ async function perform(
 	keys: readonly string[],
 	write: () => Promise<WriteResult>,
 	label: string,
-	success: Localized,
+	success: Localized | ((current: Model) => Localized),
+	onWritten?: (current: Model) => Model,
 ): Promise<void> {
 	port.hint("busy", msgPanel.settingBusy(label));
 	const result = await write();
@@ -41,15 +42,29 @@ async function perform(
 		port.hint("fail", msgPanel.writeFailed(result.path, String(result.reason)));
 		return;
 	}
+	if (onWritten !== undefined) port.patch(onWritten);
 	port.patch((m) => ({ ...m, written: new Set([...m.written, ...keys]), pending: new Set([...m.pending, ...keys]) }));
 	await port.refresh();
-	port.patch((m) => ({ ...m, hint: m.hint?.kind === "info" ? m.hint : { kind: "ok", text: success } }));
+	// The success text is picked after the write, in the language the model speaks by then.
+	port.patch((m) => ({
+		...m,
+		hint:
+			m.hint?.kind === "info" ? m.hint : { kind: "ok", text: typeof success === "function" ? success(m) : success },
+	}));
 }
 
 /** Writes one setting in the current scope through the store, then lets the entry apply it. */
-export function editTasks(model: Model, entry: Entry, def: SettingDef, value: SettingValue): readonly Task[] {
+export function editTasks(
+	model: Model,
+	entry: Entry,
+	def: SettingDef,
+	value: SettingValue,
+	onWritten?: (current: Model) => Model,
+): readonly Task[] {
 	const label = pickText(def.label, model.lang);
 	if (model.data.readOnly) return [(port) => port.hint("fail", readOnlyHint(model))];
+	// A user-only setting is written to the user's file whatever scope the panel is on (C5).
+	const scope = def.userOnly === true ? "user" : model.scope;
 	// The leaf's dotted key is the patch's key; the store nests it on write.
 	const patch = { [def.key]: value };
 	return [
@@ -57,9 +72,10 @@ export function editTasks(model: Model, entry: Entry, def: SettingDef, value: Se
 			perform(
 				port,
 				[fullKey(entry.id, def.key)],
-				() => port.set(model.scope, entry.id, patch),
+				() => port.set(scope, entry.id, patch),
 				label,
-				msgPanel.saved(label, displayValue(def, value, model.lang)),
+				(m) => msgPanel.saved(pickText(def.label, m.lang), displayValue(def, value, m.lang)),
+				onWritten,
 			),
 	];
 }

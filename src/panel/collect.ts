@@ -209,6 +209,7 @@ export async function collect(
 			paths,
 			caelVersion: CAEL_VERSION,
 			piVersion: VERSION,
+			packages: [...user, ...project],
 			busy: deps.busy,
 			readOnly: files.user.status === "invalid" || files.project.status === "invalid",
 		},

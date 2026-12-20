@@ -12,6 +12,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - A component is a `FeatureSpec` handed to `runFeature`: `settings.ts` holds its table, `feature.ts` its pi wiring, `controller.ts` is its `FeatureRuntime`; it reads settings only through `handle.config()` and never opens the files itself.
 - An entry file imports only the guard, its feature's `settings.ts` and `src/version.ts`; the feature itself loads inside `start()` through a dynamic `import()`. pi exits when an extension throws while loading, so a module that throws while evaluating must throw inside the guarded `start()`, where it becomes a notice, not a dead pi.
 - The panel is a pure `update` and a pure `view` over `model.ts`; one binding table (`keys.ts` and each page's) is both the dispatcher and the hint line, so a hint can never name a key that does nothing. Imperative code lives in `component.ts`, `feature.ts` and `collect.ts` only; the panel learns about components and plugins through the manifest and the protocol and never imports one.
+- A rule about settings — how a value resolves, how a legacy value copies — lives in `src/core` once; the panel and the plugin both call it.
 - A file under `src/` or `entries/` aims for 200 lines.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full English sentences, never what the code does.
 

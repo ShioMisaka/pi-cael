@@ -67,7 +67,7 @@ test("wiring: every write goes through the store and is applied, and the ack's i
 	assert.ok(rig.sent().some((m) => m.channel === CHANNELS.applied && JSON.stringify(m.data).includes('"volume"')));
 	await close(rig);
 	// A legacy value the engine refuses is the row's issue, shown where the row is explained.
-	writeFileSync(rig.paths.user, JSON.stringify({ piPrism: { volume: 400 } }));
+	writeFileSync(rig.paths.user, JSON.stringify({ cael: { panel: { welcomeShown: true } }, piPrism: { volume: 400 } }));
 	await open(rig, "attention");
 	current(rig)?.handleInput?.("\x1b[B");
 	assert.ok(shown(rig).some((line) => line.includes("400")));

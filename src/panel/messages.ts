@@ -168,6 +168,62 @@ export const msgPanel = {
 	typeHint: localized("Type; Backspace erases", "输入；退格删除"),
 	enterSave: localized("Enter saves, Left and Right step, Esc cancels", "回车保存，左右步进，Esc 取消"),
 
+	// Migration, the about and welcome pages, and the startup notices (B13, B18, section 9).
+	migrating: (count: number): Localized => localized(`Migrating ${count} settings …`, `正在迁移 ${count} 项设置 …`),
+	migrated: (count: number): Localized =>
+		count === 1
+			? localized("Migrated 1 setting", "已迁移 1 项设置")
+			: localized(`Migrated ${count} settings`, `已迁移 ${count} 项设置`),
+	confirmMigrate: (count: number, scope: string): Localized =>
+		localized(
+			`Copy ${count} legacy values to their cael keys in the ${scope} file?`,
+			`把 ${count} 个旧键的值复制到 ${scope} 文件里的 cael 键？`,
+		),
+	legacyStays: localized("The old keys under piPrism stay as they are.", "piPrism 下的旧键保持不变。"),
+	legacyNotice: localized(
+		'Legacy settings under "piPrism" are in effect. Open /cael to migrate.',
+		'"piPrism" 下的旧设置仍在生效。打开 /cael 迁移。',
+	),
+	oldStatusBar: (version: string): Localized =>
+		version === ""
+			? localized(
+					"pi-prism-status-bar is installed next to Cael. Update it to 0.8.0.",
+					"pi-prism-status-bar 与 Cael 同时安装着。请更新到 0.8.0。",
+				)
+			: localized(
+					`pi-prism-status-bar ${version} is installed next to Cael. Update it to 0.8.0.`,
+					`pi-prism-status-bar ${version} 与 Cael 同时安装着。请更新到 0.8.0。`,
+				),
+	caelVersion: localized("Cael", "Cael"),
+	piVersion: localized("pi", "pi"),
+	protocolVersion: localized("Protocol", "协议"),
+	userFile: localized("User file", "用户文件"),
+	projectFile: localized("Project file", "项目文件"),
+	trust: localized("Project trust", "项目信任"),
+	trustedYes: localized("trusted", "受信任"),
+	trustedNo: localized("not trusted", "未受信任"),
+	untrustedShort: localized("untrusted", "未受信任"),
+	language: localized("language", "语言"),
+	languageHint: localized("Enter chooses the panel's language; it applies at once.", "回车选择面板语言；立即生效。"),
+	factHint: localized(
+		"Versions, files and the project's trust, as pi sees them right now.",
+		"版本、文件和项目的信任状态。",
+	),
+	commandsHint: localized(
+		"Shown for reference: Cael updates and removes itself only from the command line.",
+		"仅供参考：Cael 只在命令行里更新和卸载自己。",
+	),
+	anyKey: localized("any key", "任意键"),
+	welcomeComponents: localized(
+		"It brings these components, each switched on or off from this panel with Space:",
+		"它带来这些组件，都可以在本面板里用空格开关：",
+	),
+	welcomeHow: localized(
+		"Type to search, Enter opens an entry, Space switches it, Tab changes the scope, Esc goes back.",
+		"输入即搜索，回车进入条目，空格开关，Tab 切换作用域，Esc 返回。",
+	),
+	welcomeOnce: localized("This page shows once.", "此页只显示一次。"),
+
 	// Operation feedback in the hint line.
 	toggling: (title: string, next: string): Localized => localized(`${title}: ${next} …`, `${title}：${next} …`),
 	toggled: (title: string, state: string): Localized => localized(`${title} is ${state}`, `${title} 现在${state}`),

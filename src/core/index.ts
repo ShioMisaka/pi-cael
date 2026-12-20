@@ -72,6 +72,7 @@ export {
 	type Issue,
 	int,
 	LEGACY_ROOT,
+	legacyPatch,
 	mergedLayers,
 	type Origin,
 	oneOf,

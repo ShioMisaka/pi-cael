@@ -97,6 +97,8 @@ export interface Data {
 	readonly paths: SettingsPaths;
 	readonly caelVersion: string;
 	readonly piVersion: string;
+	/** Every package source the two files declare, the user's and the trusted project's. */
+	readonly packages: readonly string[];
 	/** An agent run is in progress: a reload has to wait for it (B19, B21). */
 	readonly busy: boolean;
 	/** Either settings file is unparsable: the panel shows what the entries still use and writes nothing (B9). */

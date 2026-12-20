@@ -31,6 +31,7 @@ export {
 } from "./keys.ts";
 export { MANIFEST, type ManifestEntry } from "./manifest.ts";
 export { msgPanel } from "./messages.ts";
+export { confirmMigrate, migrateTables, migrateTasks, migrationPatches } from "./migrate.ts";
 export {
 	bodyHeight,
 	type Data,
@@ -49,6 +50,8 @@ export {
 	type Scope,
 	type Task,
 } from "./model.ts";
+export { oldStatusBar } from "./notices.ts";
+export { aboutRows, panelEntry, welcomeRows } from "./pages/about.ts";
 export { editTasks, fallTo, fallToText, inScopeFile, resetTasks, scopeLabel } from "./pages/edits.ts";
 export { HOME, homeRows, matchesSearch, toggleTasks } from "./pages/home.ts";
 export { describe as describeHome, homeView, versionLabel } from "./pages/home-view.ts";

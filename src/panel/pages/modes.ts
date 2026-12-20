@@ -1,3 +1,4 @@
+import type { Lang } from "../../core/index.ts";
 import {
 	FORMATS,
 	getLeaf,
@@ -13,6 +14,7 @@ import { msgPanel } from "../messages.ts";
 import { type Entry, type Mode, type Model, pageEntry } from "../model.ts";
 import type { Frame, Span } from "../ui/paint.ts";
 import { fit } from "../ui/text.ts";
+import { panelEntry } from "./about.ts";
 import { editTasks } from "./edits.ts";
 import { effectiveValue, lineCount } from "./values.ts";
 
@@ -69,7 +71,8 @@ interface Target {
 }
 
 const targetOf = (model: Model): Target | undefined => {
-	const entry = pageEntry(model);
+	// The about page edits the panel's own table, which is no row of the home list.
+	const entry = pageEntry(model) ?? (model.page.kind === "about" ? panelEntry(model) : undefined);
 	const mode = model.mode;
 	if (entry === undefined || mode === undefined || mode.kind === "confirm") return undefined;
 	const def = entry.table?.settings.find((row) => row.key === mode.key);
@@ -162,7 +165,15 @@ function chosen(model: Model): Result {
 	if (mode?.kind !== "choose" || target === undefined) return { model, tasks: [] };
 	const option = (target.def.options as readonly string[])[mode.cursor];
 	if (option === undefined) return { model, tasks: [] };
-	return { model: { ...model, mode: undefined }, tasks: editTasks(model, target.entry, target.def, option) };
+	// The panel's own language switches the page's language at once; every other edit only writes.
+	const onWritten =
+		target.entry.id === "panel" && target.def.key === "language"
+			? (m: Model) => ({ ...m, lang: option as Lang })
+			: undefined;
+	return {
+		model: { ...model, mode: undefined },
+		tasks: editTasks(model, target.entry, target.def, option, onWritten),
+	};
 }
 
 function confirmed(model: Model): Result {

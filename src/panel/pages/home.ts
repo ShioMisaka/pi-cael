@@ -1,6 +1,7 @@
 import { fullKey, type Lang, type Localized, pickText } from "../../core/index.ts";
 import { type Binding, cursorOf, enter, type Result, registerPage } from "../keys.ts";
 import { msgPanel } from "../messages.ts";
+import { confirmMigrate } from "../migrate.ts";
 import { type Entry, entryOf, legacyInEffect, type Model, type Page, type Task } from "../model.ts";
 
 /** One line of the home list: a group heading, an entry, the legacy notice while values are in effect, and About. */
@@ -113,6 +114,12 @@ export function toggleTasks(model: Model, id: string): readonly Task[] {
 
 export const HOME: readonly Binding[] = [
 	{ key: "enter", label: msgPanel.open, when: (model) => canOpen(cursorRow(model)), run: openRow },
+	{
+		key: "enter",
+		label: msgPanel.migrate,
+		when: (model) => cursorRow(model)?.kind === "legacy",
+		run: (model) => ({ model: confirmMigrate(model), tasks: [] }),
+	},
 	{
 		key: "space",
 		label: msgPanel.toggle,
