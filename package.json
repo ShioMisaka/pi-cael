@@ -29,5 +29,5 @@
     "proper-lockfile": "4.1.2",
     "typescript": "^7.0.0"
   },
-  "pi": { "extensions": ["./entries/attention.ts"] }
+  "pi": { "extensions": ["./entries/attention.ts", "./entries/display.ts"] }
 }

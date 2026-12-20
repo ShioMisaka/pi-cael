@@ -5,6 +5,7 @@
 ### Added
 
 - The attention alerts component as its own entry: the same synthesised sounds and title dots as the old status bar, driven by `cael.attention.*` with the old `piPrism.attention.*` keys as fallback, and four actions (three sound previews and clearing the dot) for the panel.
+- The compact tool rows component as its own entry: pi's eight built-in tools render as one compact row each, driven by `cael.display.*` with the old `piPrism.display.*` and `piPrism.icons` keys as fallback, and a new `cael.display.enabled` that hands every row back to pi at once when turned off.
 - `cael.panel.language` — the language of Cael's notifications and the settings panel (`en` or `zh`), user scope only.
 
 ### Changed

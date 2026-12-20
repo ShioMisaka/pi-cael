@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ATTENTION_TABLE } from "../../../src/components/attention/index.ts";
+import { tableProblems } from "../../../src/core/index.ts";
 
 test("table: attention matches section I of the requirements", () => {
 	assert.deepEqual(
@@ -14,4 +15,5 @@ test("table: attention matches section I of the requirements", () => {
 	);
 	assert.equal(ATTENTION_TABLE.id, "attention");
 	assert.deepEqual(ATTENTION_TABLE.constraints, []);
+	assert.deepEqual(tableProblems(ATTENTION_TABLE), []);
 });
