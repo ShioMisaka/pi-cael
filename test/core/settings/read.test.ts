@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { readScopeFiles, settingsPaths } from "../../../src/core/index.ts";
 
@@ -11,9 +11,10 @@ test("settingsPaths: the user file is <agent dir>/settings.json and the project 
 		if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
 		else process.env.PI_CODING_AGENT_DIR = previous;
 	});
+	// The cwd is resolved before it is joined, as pi does; on Windows a resolve adds the drive's root.
 	assert.deepEqual(settingsPaths("/work/proj"), {
 		user: join("/tmp/cael-test-agent", "settings.json"),
-		project: join("/work/proj", ".pi", "settings.json"),
+		project: join(resolve("/work/proj"), ".pi", "settings.json"),
 	});
 });
 
