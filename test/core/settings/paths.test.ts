@@ -13,6 +13,14 @@ test("getLeaf: walks a dotted path and returns undefined past a missing key or a
 	assert.equal(getLeaf(5, "a"), undefined);
 });
 
+test("getLeaf and deleteLeaf: read own properties only, so nothing inherited is ever a leaf", () => {
+	assert.equal(getLeaf({}, "toString"), undefined);
+	assert.equal(getLeaf({ a: {} }, "a.constructor"), undefined);
+	const untouched = deleteLeaf({}, "__proto__.polluted");
+	assert.equal(untouched.removed, false);
+	assert.equal(Object.getPrototypeOf(untouched.root), Object.prototype);
+});
+
 test("setLeaf: appends new keys, keeps existing keys where they were and leaves the input untouched", () => {
 	const before = { a: 1, b: { c: 2 } };
 	const after = setLeaf(before, "b.d.e", 9);
@@ -20,8 +28,17 @@ test("setLeaf: appends new keys, keeps existing keys where they were and leaves 
 	assert.deepEqual(after, { a: 1, b: { c: 2, d: { e: 9 } } });
 	// Existing keys keep their insertion order; only the new ones are appended.
 	assert.deepEqual(Object.keys(after), ["a", "b"]);
+	assert.deepEqual(Object.keys(setLeaf({ b: 1, a: 2 }, "c", 3)), ["b", "a", "c"]);
 	assert.deepEqual(setLeaf({}, "ctx.turns", 3), { ctx: { turns: 3 } });
 	assert.deepEqual(setLeaf({ a: 1 }, "a", true), { a: true });
+});
+
+test("setLeaf: keeps a __proto__ segment as plain data instead of changing the object's prototype", () => {
+	const after = setLeaf({}, "__proto__.polluted", 1);
+	// The same bytes a file holding that key parses to: an own property, and nothing installed on Object.prototype.
+	assert.deepEqual(Object.keys(after), ["__proto__"]);
+	assert.deepEqual(Object.getOwnPropertyDescriptor(after, "__proto__")?.value, { polluted: 1 });
+	assert.equal(Object.getPrototypeOf(after), Object.prototype);
 });
 
 test("deleteLeaf: removes the leaf and the intermediates it leaves empty, and keeps siblings", () => {
