@@ -92,7 +92,9 @@ export interface OpenMessage {
 
 export function serializeTable(table: SettingTable): SerializedTable {
 	// A JSON round trip: the wire carries plain data only, so functions cannot exist and undefined optional
-	// fields disappear instead of arriving as `null` a resolver might mistake for a set value.
+	// fields disappear instead of arriving as `null` a resolver might mistake for a set value. The projection
+	// to plain JSON is the point, not a deep clone, and a table is static data the parse cannot reject.
+	// pi-lens-ignore: prefer-structured-clone, ts-json-stringify-parse, unchecked-throwing-call
 	return JSON.parse(JSON.stringify(table)) as SerializedTable;
 }
 
