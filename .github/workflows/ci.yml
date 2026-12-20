@@ -16,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # engines: >=22.19.0; 22 is the oldest supported line, 24 the current LTS. N2 wants all three platforms.
+        # engines: >=22.19.0; 22 is the oldest line, 24 the current LTS.
+        # N2 wants all three platforms.
         os: [ubuntu-latest, macos-latest, windows-latest]
         node: [22, 24]
     steps:
