@@ -186,11 +186,13 @@ export function openSettingsStore(options: StoreOptions): SettingsStore {
 		// Trust is checked before the lock is even taken: an untrusted project must not touch its file.
 		if (scope === "project" && !trusted) return { ok: false, reason: "untrusted", path: paths.project };
 		const file = paths[scope];
-		// pi creates a settings file's directory before its own first save, and a missing file is the
-		// supported first-run state here too, so the directory is prepared before the lock is taken;
-		// the lock directory itself is then created with a plain mkdir, exactly as pi's protocol does.
-		mkdirSync(dirname(file), { recursive: true });
 		try {
+			// pi creates a settings file's directory before its own first save, and a missing file is the
+			// supported first-run state here too, so the directory is prepared before the lock is taken —
+			// inside the mapped failure path, because a directory that cannot be created (a regular file
+			// in the way, an unwritable parent) is the same class of disk failure as a refused lock. The
+			// lock directory itself is then created with a plain mkdir, exactly as pi's protocol does.
+			mkdirSync(dirname(file), { recursive: true });
 			return await withFileLock(file, () => writeLeaves(file, io, namespace, changes), {
 				policy: options.lock,
 				io,

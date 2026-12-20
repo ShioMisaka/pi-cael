@@ -200,6 +200,21 @@ test("store: set reports verify-mismatch when the file did not change the way it
 	assert.equal(f.text(), original);
 });
 
+test("store: a scope directory that cannot be created fails with io-error", async (t) => {
+	const f = fixture(t);
+	// A regular file where the project's config directory should be makes every mkdir fail with ENOTDIR,
+	// which is the same class of disk failure as a refused lock and must come back as a WriteResult too.
+	writeFileSync(join(f.dir, "file"), "in the way", "utf-8");
+	const blocked = { ...f.paths, project: join(f.dir, "file", ".pi", "settings.json") };
+	const result = await openSettingsStore({ cwd: f.dir, trusted: true, paths: blocked }).set("project", "enhance", {
+		enabled: false,
+	});
+	if (result.ok) assert.fail("the write must fail with io-error");
+	assert.equal(result.reason, "io-error");
+	assert.equal(result.path, blocked.project);
+	assert.match(result.detail ?? "", /ENOTDIR/);
+});
+
 test("store: set and clear with nothing to change write nothing at all", async (t) => {
 	const f = fixture(t, { theme: "dark", cael: { enhance: { enabled: true } } });
 	const before = f.text();

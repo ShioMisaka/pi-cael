@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmdirSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -18,6 +27,8 @@ function lockFixture(t: TestContext) {
 }
 
 interface Peer {
+	/** Resolves once the peer printed `ready`, so it is up but has not attempted the lock yet. */
+	readonly ready: Promise<void>;
 	/** Resolves once the peer printed `locked`, so the lock is held and the hand-off may begin. */
 	readonly locked: Promise<void>;
 	/** Resolves once the peer exited cleanly, so its key is in the file and the lock is released. */
@@ -25,16 +36,21 @@ interface Peer {
 	readonly pid: number | undefined;
 }
 
-/** Spawns the peer-lock child: it takes the real proper-lockfile, prints `locked` once held, then adds its key and releases. */
+/** Spawns the peer-lock child: it prints `ready`, pauses before its first attempt, then takes the real proper-lockfile, prints `locked` once held, adds its key and releases. */
 function spawnPeer(file: string, holdMs: number, key: string): Peer {
 	const child = spawn(process.execPath, [PEER, file, String(holdMs), key], { stdio: ["ignore", "pipe", "inherit"] });
 	let output = "";
-	let handOff: (() => void) | undefined;
+	let readyHandOff: (() => void) | undefined;
+	let lockedHandOff: (() => void) | undefined;
+	const ready = new Promise<void>((resolveReady) => {
+		readyHandOff = resolveReady;
+	});
 	const locked = new Promise<void>((resolveLocked, rejectLocked) => {
-		handOff = resolveLocked;
+		lockedHandOff = resolveLocked;
 		child.stdout!.on("data", (chunk: Buffer) => {
 			output += chunk.toString();
-			if (output.includes("locked")) handOff?.();
+			if (output.includes("ready")) readyHandOff?.();
+			if (output.includes("locked")) lockedHandOff?.();
 		});
 		child.on("exit", (code) => {
 			if (!output.includes("locked")) rejectLocked(new Error(`the peer died before taking the lock (exit ${code})`));
@@ -45,7 +61,7 @@ function spawnPeer(file: string, holdMs: number, key: string): Peer {
 			code === 0 ? resolveDone() : rejectDone(new Error(`the peer exited with code ${code}`)),
 		);
 	});
-	return { locked, done, pid: child.pid };
+	return { ready, locked, done, pid: child.pid };
 }
 
 /** Adds one key to a JSON file the way a peer writer would: read what is there, append, write back. */
@@ -75,18 +91,29 @@ test("withFileLock: creates <file>.lock, holds it for the critical section and r
 
 test("withFileLock: a second acquisition waits until the first releases", async (t) => {
 	const f = lockFixture(t);
+	// A fresh stub lock puts the second acquisition into the retry loop before the first exists, so the
+	// order and the elapsed time measure genuine waiting, not two back-to-back uncontended sections.
+	mkdirSync(f.lockDir);
 	const order: string[] = [];
 	const hold = new Int32Array(new SharedArrayBuffer(4));
 	const start = Date.now();
-	const first = withFileLock(f.file, () => {
+	// The instant sleep keeps the parked acquisition in its retry loop at microtask speed.
+	const waiting = withFileLock(
+		f.file,
+		() => {
+			order.push("second");
+		},
+		{ io: { sleep: async () => {} } },
+	);
+	// Synchronous code outruns the parked acquisition's microtasks, so removing the stub and starting
+	// the holder hands the lock to the holder deterministically; the parked one waits out its hold.
+	rmdirSync(f.lockDir);
+	const holder = withFileLock(f.file, () => {
 		const slept = Atomics.wait(hold, 0, 0, 120);
 		assert.notEqual(slept, "not-equal");
 		order.push("first");
 	});
-	const second = withFileLock(f.file, () => {
-		order.push("second");
-	});
-	await Promise.all([first, second]);
+	await Promise.all([holder, waiting]);
 	// The strict order and the elapsed hold prove the second waited instead of barging in.
 	assert.deepEqual(order, ["first", "second"]);
 	assert.ok(Date.now() - start >= 100);
@@ -132,15 +159,17 @@ test("withFileLock: interlocks with the real proper-lockfile in both directions"
 	await withFileLock(f.file, () => addKey(f.file, "fromCael", "cael"));
 	await holding.done;
 
-	// Direction 2: withFileLock holds for 300 ms inside the critical section; the spawned peer must wait
-	// for the release before its lockSync takes over.
+	// Direction 2: the peer pauses after printing `ready`, so withFileLock's synchronous mkdir prefix
+	// wins deterministically; the peer must then wait out the 300 ms hold inside the critical section
+	// and take over only after the release.
 	const hold = new Int32Array(new SharedArrayBuffer(4));
+	const waiting = spawnPeer(f.file, 0, "fromPeer2");
+	await waiting.ready;
 	const held = withFileLock(f.file, () => {
 		addKey(f.file, "fromCael2", "cael");
 		const slept = Atomics.wait(hold, 0, 0, 300);
 		assert.notEqual(slept, "not-equal");
 	});
-	const waiting = spawnPeer(f.file, 0, "fromPeer2");
 	await held;
 	await waiting.done;
 
