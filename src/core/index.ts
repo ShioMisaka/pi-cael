@@ -4,6 +4,38 @@
 
 export { type AgentCounts, type AgentTracker, createAgentTracker } from "./agents.ts";
 export { type Lang, type Localized, localized, msgSettings, pickText, showValue } from "./i18n/index.ts";
+export {
+	type ActionDoneMessage,
+	type ActionMessage,
+	type AppliedMessage,
+	type ApplyMessage,
+	type ApplyReason,
+	type Bus,
+	busOf,
+	CHANNELS,
+	type Descriptor,
+	decodeAction,
+	decodeActionDone,
+	decodeApplied,
+	decodeApply,
+	decodeOpen,
+	decodeQuery,
+	decodeRegister,
+	deserializeTable,
+	type EntryKind,
+	type EntryStatus,
+	type OpenMessage,
+	onMessage,
+	PROTOCOL_VERSION,
+	protocolCompatible,
+	type QueryMessage,
+	type RegisterMessage,
+	requestId,
+	type SerializedDef,
+	type SerializedTable,
+	send,
+	serializeTable,
+} from "./protocol/index.ts";
 export { fit, type Seg, seg } from "./segments.ts";
 export {
 	bool,
