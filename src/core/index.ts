@@ -11,7 +11,17 @@ export {
 	type FeatureSpec,
 	runFeature,
 } from "./feature/index.ts";
-export { LANGUAGE_DEF, type Level, type NotifyPort, notify, notifyIssues, panelLanguage } from "./host/index.ts";
+export {
+	type EntrySpec,
+	guardedEntry,
+	LANGUAGE_DEF,
+	type Level,
+	type NotifyPort,
+	notify,
+	notifyIssues,
+	panelLanguage,
+	supportsPi,
+} from "./host/index.ts";
 export { type Lang, type Localized, localized, msgHost, msgSettings, pickText, showValue } from "./i18n/index.ts";
 export {
 	type ActionDoneMessage,
