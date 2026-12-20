@@ -4,6 +4,7 @@
 
 ### Added
 
+- The attention alerts component as its own entry: the same synthesised sounds and title dots as the old status bar, driven by `cael.attention.*` with the old `piPrism.attention.*` keys as fallback, and four actions (three sound previews and clearing the dot) for the panel.
 - `cael.panel.language` — the language of Cael's notifications and the settings panel (`en` or `zh`), user scope only.
 
 ### Changed

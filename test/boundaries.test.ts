@@ -96,7 +96,7 @@ test("layers: a subsystem's internals are reached only through its index.ts", ()
 	const subsystems = files
 		.filter((file) => file.startsWith("src/") && path.posix.basename(file) === "index.ts")
 		.map((file) => path.posix.dirname(file));
-	for (const file of files) {
+	for (const file of files.filter((f) => !f.startsWith("entries/"))) {
 		for (const dir of subsystems) {
 			if (within(file, dir)) continue;
 			for (const spec of specifiersOf(file)) {
@@ -108,6 +108,47 @@ test("layers: a subsystem's internals are reached only through its index.ts", ()
 					`${file} imports "${spec}": outside ${dir}, the subsystem is reached only through ${dir}/index.ts`,
 				);
 			}
+		}
+	}
+});
+
+// An entry's static reach is deliberately wider than the facade rule: it carries its own table so the
+// guard can report and switch the feature before the feature's code loads. The dedicated rule below
+// is what holds entries to that shape — the subsystem rule above leaves entries to it.
+test("components: a component imports only its own folder, the core facade, builtins and the peer packages", () => {
+	for (const file of files.filter((f) => within(f, "src/components"))) {
+		const own = path.posix.dirname(file);
+		for (const spec of specifiersOf(file)) {
+			const peer = PEER_PACKAGES.some((name) => spec === name || spec.startsWith(`${name}/`));
+			const target = resolvesTo(file, spec);
+			const ownFolder = target?.startsWith(`${own}/`) ?? false;
+			const facade = target === "src/core/index.ts";
+			// The descriptor names the package version, so `src/version.ts` rides with the facade.
+			const version = target === "src/version.ts";
+			assert.ok(
+				spec.startsWith("node:") || peer || ownFolder || facade || version,
+				`${file} imports "${spec}": a component imports only its own folder, src/core/index.ts, src/version.ts, node:* and the peer packages`,
+			);
+		}
+	}
+});
+
+test("entries: an entry imports only the core facade, the version constants and its own table", () => {
+	for (const file of files.filter((f) => within(f, "entries"))) {
+		const name = path.posix.basename(file, ".ts");
+		for (const spec of specifiersOf(file)) {
+			const target = resolvesTo(file, spec);
+			// The dynamic import of the feature facade counts as "its own": the guard sees the table, the
+			// feature loads late. Everything else the entry needs is the core facade or the version constants.
+			const allowed =
+				target === "src/core/index.ts" ||
+				target === "src/version.ts" ||
+				target === `src/components/${name}/index.ts` ||
+				target === `src/components/${name}/settings.ts`;
+			assert.ok(
+				allowed,
+				`${file} imports "${spec}": an entry imports only src/core/index.ts, src/version.ts and its own feature's table or facade`,
+			);
 		}
 	}
 });
