@@ -10,7 +10,10 @@ export type Icons = Record<
 /**
  * Nerd Font v3 code points, by glyph name on https://www.nerdfonts.com/cheat-sheet. Icons are written as
  * code points, never as raw characters: private-use glyphs are blank in editors and on GitHub, which is
- * how the model icon once read as `fa-venus`.
+ * how the model icon once read as `fa-venus`. The `md-*` set was renumbered between Nerd Font releases
+ * (`md-web` is U+F059F in 3.5.1, not the U+F0600 older tables list), so the tool kinds take their glyphs
+ * from the sets whose code points never moved, `fa-*` and `oct-*`, wherever one fits; the one `md-*` glyph
+ * here was read off Nerd Fonts 3.5.1.
  */
 export const NF = {
 	octCpu: 0xf4bc, // nf-oct-cpu
@@ -30,6 +33,12 @@ export const NF = {
 	faFloppyO: 0xf0c7, // nf-fa-floppy_o
 	codTerminal: 0xea85, // nf-cod-terminal
 	faChevronRight: 0xf054, // nf-fa-chevron_right
+	faGlobe: 0xf0ac, // nf-fa-globe
+	faPlug: 0xf1e6, // nf-fa-plug
+	faPuzzlePiece: 0xf12e, // nf-fa-puzzle_piece
+	faQuestionCircleO: 0xf29c, // nf-fa-question_circle_o
+	mdRobotOutline: 0xf167a, // nf-md-robot_outline
+	octChecklist: 0xf45e, // nf-oct-checklist
 	powerline: 0xe0b0, // nf-pl-left_hard_divider: the block separator
 	powerlineLeft: 0xe0b2, // nf-pl-right_hard_divider: a block's left cap
 } as const;

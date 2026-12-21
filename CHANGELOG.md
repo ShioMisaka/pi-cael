@@ -2,9 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- Every tool call renders as one compact row, MCP servers and other extensions included, with the same mark, pill, subject and outcome as pi's built-in tools: the kind's Nerd Font glyph in its own colour on a pill tinted the same hue, `@server` for an MCP tool, the call's leading argument with the rest as `key=value`, and the result's size in characters. Expanding a row still shows the tool's own full rendering.
+- An interrupted call — one pi cut short with `Operation aborted`, or one a run ended without a result — shows a muted `⊘` and the time it stopped at instead of a failure or a frozen spinner.
+
+### Changed
+
+- `cael.display.tools` gains `all`, now the default, which covers every tool; `compact` keeps its meaning of pi's eight built-in tools only, and `off` still hands every row back.
+
 ### Internal
 
 - `scripts/generate.mjs --plugin <dir>` loads the plugin's table by file URL, so it runs on Windows too.
+- `src/core`: six Nerd Font code points for the tool kinds in `NF`, and `CORE_VERSION` 0.2.0 — the status bar plugin's copy of the core needs a re-sync.
 
 ## [0.1.0] - 2026-12-21
 

@@ -37,6 +37,7 @@ import {
 	type Span,
 	update,
 } from "../../src/panel/index.ts";
+import { CAEL_VERSION } from "../../src/version.ts";
 import { createRig, type Rig } from "./host.ts";
 import { realTheme } from "./realTheme.ts";
 
@@ -259,7 +260,7 @@ export function sampleData(options: SampleOptions = {}): Data {
 		files,
 		trusted: !options.untrusted,
 		paths: SAMPLE_PATHS,
-		caelVersion: "0.1.0",
+		caelVersion: CAEL_VERSION,
 		piVersion: "1.10.0",
 		packages: [],
 		busy: options.busy ?? false,

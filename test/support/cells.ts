@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { backgroundAnsi, type Color } from "@earendil-works/pi-tui";
 import { ARROW } from "./theme.ts";
 
 /** One rendered cell with the SGR colours in force on it (`null` = the terminal's own). */
@@ -7,6 +8,9 @@ export interface Cell {
 	fg: string | null;
 	bg: string | null;
 }
+
+/** The background key `cellsOf` reports for a colour, so a test can name the tint a block was painted with. */
+export const bgKey = (color: Color): string | null => cellsOf(`${backgroundAnsi(color, "truecolor")}x`)[0]!.bg;
 
 /** Splits a styled line into cells, the way a terminal lays them out. */
 export function cellsOf(line: string): Cell[] {

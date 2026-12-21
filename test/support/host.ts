@@ -19,6 +19,12 @@ export interface RigModel {
 	thinkingLevelMap?: Partial<Record<string, string | null>>;
 }
 
+/** The slice of pi's `ToolInfo` the tool rows read: a tool's name and the namespace it was registered under. */
+export interface RigTool {
+	name: string;
+	namespace?: { name: string; aliases?: readonly string[] };
+}
+
 /** The context members the host reads, held mutable so a test can flip trust or the cwd between firings. */
 export interface RigContext {
 	mode: "tui" | "rpc" | "print" | "json";
@@ -144,6 +150,8 @@ export interface Rig {
 	readonly widgetOptions: Record<string, unknown>;
 	/** The model catalogue `ctx.modelRegistry.getAll()` serves; a test mutates the array in place. */
 	readonly models: RigModel[];
+	/** The registry `pi.getAllTools()` serves; a test fills it in place the way an extension or an MCP server registers a tool. */
+	readonly tools: RigTool[];
 	/** What the registry's `streamSimple().result()` resolves to; a test replaces it to script a reply. */
 	streamReply: unknown;
 	/** The current model, mirrored onto `ctx.model`. */
@@ -208,6 +216,7 @@ export function createRig(
 	const editorComponent = { current: undefined as unknown };
 	const editor = { text: "", writes: [] as string[] };
 	const models: RigModel[] = [];
+	const tools: RigTool[] = [];
 	let streamReply: unknown = { stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] };
 	/** The least an editor needs from the app to be built and drawn: a frame colour and no key that matches. */
 	const editorTheme = { borderColor: (text: string) => text, selectList: {} };
@@ -319,6 +328,7 @@ export function createRig(
 		registerToolRenderer: (resolver: ToolRendererResolver) => {
 			renderers.push(resolver);
 		},
+		getAllTools: () => tools,
 		getSettings: () => settingsValue,
 		exec: (command: string, args: string[], options?: { signal?: AbortSignal }) => {
 			execs.push({ command, args });
@@ -370,6 +380,7 @@ export function createRig(
 		widgets,
 		widgetOptions,
 		models,
+		tools,
 		get streamReply() {
 			return streamReply;
 		},

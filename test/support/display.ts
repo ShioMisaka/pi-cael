@@ -1,11 +1,13 @@
 import type { Look } from "../../src/components/display/describe.ts";
+import { pillOf } from "../../src/components/display/pill.ts";
 import type { RenderContext, RowState } from "../../src/components/display/renderer.ts";
 import { plainBrush } from "../../src/core/index.ts";
 import { T } from "./theme.ts";
 
-/** The default look: the mock theme, no hyperlinks, pi's usual harness directory. */
+/** The default look: the mock theme with its pill, no hyperlinks, pi's usual harness directory. */
 const LOOK: Look = {
 	brush: plainBrush(T),
+	pill: pillOf(T),
 	hyperlinks: false,
 	cwd: "/home/me/.pi",
 	home: "/home/me",

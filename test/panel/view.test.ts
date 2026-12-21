@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { localized } from "../../src/core/index.ts";
 import { accentOf, hintLine, reloadCount, view } from "../../src/panel/index.ts";
+import { CAEL_VERSION } from "../../src/version.ts";
 import { frame, plain, press, start, texts, widths } from "../support/panel.ts";
 
 test("view: home renders 80 columns in the full layout and 40 in the compact one, in English and Chinese, every line exactly the frame's width", () => {
@@ -36,7 +37,10 @@ test("view: the home lists components, then plugins with their version, the not-
 	assert.match(lines[at("future")] ?? "", /not installed/);
 	assert.match(lines[at("Ghost")] ?? "", /◌ Ghost\s+ghost\s+not loaded/);
 	assert.match(lines[at("Broken plugin")] ?? "", /✖ Broken plugin\s+v0\.0\.1\s+error/);
-	assert.match(lines[at("About")] ?? "", /^ {2}About\s+cael 0\.1\.0\s+›$/);
+	assert.match(
+		lines[at("About")] ?? "",
+		new RegExp(`^ {2}About\\s+cael ${CAEL_VERSION.replaceAll(".", "\\.")}\\s+›$`),
+	);
 });
 
 test("view: below 40 columns the panel asks for a wider terminal", () => {

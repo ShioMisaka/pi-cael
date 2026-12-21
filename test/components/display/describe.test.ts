@@ -6,11 +6,13 @@ import type { Builtin } from "../../../src/components/display/classify.ts";
 import {
 	callSummary,
 	errorNote,
+	interrupted,
 	lineRange,
 	metricsOf,
 	pathText,
 	type ResultLike,
 	shownPath,
+	truncatedWarning,
 } from "../../../src/components/display/describe.ts";
 import { LOOK } from "../../support/display.ts";
 import { paint, plain } from "../../support/theme.ts";
@@ -250,4 +252,36 @@ test("describe: a shown path uses forward slashes on every platform, whatever th
 	assert.equal(shownPath("a\\b\\c", "\\"), "a/b/c");
 	assert.equal(shownPath("src/x.ts", "/"), "src/x.ts");
 	assert.equal(shownPath("C:\\Users\\me", "\\"), "C:/Users/me");
+});
+
+test("interrupted: pi's sentences for a call the user cut short, recognised only as the last line of a result", () => {
+	assert.equal(interrupted(text("Operation aborted")), true);
+	assert.equal(
+		interrupted(text("partial output\n\nCommand aborted")),
+		true,
+		"the bash tool closes its own output with its sentence",
+	);
+	assert.equal(interrupted(text("Command exited with code 1")), false, "a failure is a failure");
+	assert.equal(
+		interrupted(text("Operation aborted\nmore")),
+		false,
+		"the same words are the tool's own when they are not the last line",
+	);
+	assert.equal(interrupted(text("")), false);
+	assert.equal(interrupted(undefined), false);
+	assert.equal(interrupted({} as ResultLike), false);
+});
+
+test("truncatedWarning: any tool whose full output pi saved to a file shows a cut; a failed save is a shell tool's alone", () => {
+	assert.deepEqual(truncatedWarning(false, { fullOutputPath: "/tmp/out" }, LOOK), [paint("warning", "⚠ truncated")]);
+	assert.deepEqual(truncatedWarning(false, { fullOutputError: "disk full" }, LOOK), []);
+	assert.deepEqual(truncatedWarning(true, { fullOutputError: "disk full" }, LOOK), [paint("warning", "⚠ truncated")]);
+	assert.deepEqual(truncatedWarning(false, { truncation: { truncated: true } }, LOOK), [
+		paint("warning", "⚠ truncated"),
+	]);
+});
+
+test("errorNote: a tool the rows have no rules for gets the same first line that says something", () => {
+	assert.equal(errorNote("mcp", text("\n  boom: no such tool\nmore"), LOOK), paint("error", "boom: no such tool"));
+	assert.equal(errorNote("agent", text(""), LOOK), "");
 });

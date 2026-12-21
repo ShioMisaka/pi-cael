@@ -97,3 +97,11 @@ export const MODEL = "\u{F4BC}",
 	TERM = "\u{EA85}",
 	ARROW = "\uE0B0",
 	ARROW_L = "\uE0B2";
+
+// The glyphs of the kinds pi does not ship with, by name: fa-globe, fa-plug, md-robot_outline, fa-question_circle_o, oct-checklist, fa-puzzle_piece.
+export const GLOBE = "\u{F0AC}",
+	PLUG = "\u{F1E6}",
+	ROBOT = "\u{F167A}",
+	ASK = "\u{F29C}",
+	CHECKLIST = "\u{F45E}",
+	PUZZLE = "\u{F12E}";

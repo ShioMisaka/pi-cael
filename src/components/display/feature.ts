@@ -5,11 +5,14 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type FeatureSpec, SYSTEM_TIMERS, type Timers } from "../../core/index.ts";
 import { CAEL_VERSION } from "../../version.ts";
+import type { ToolRegistration } from "./classify.ts";
 import { createDisplay, type DisplayController } from "./controller.ts";
 import { DISPLAY_TABLE, type DisplayConfig } from "./settings.ts";
 
 export interface DisplayDeps {
 	readonly timers: Timers;
+	/** What pi's registry knows about a tool by name; tests pass a fake, the feature reads `pi.getAllTools()`. */
+	readonly registration?: (toolName: string) => ToolRegistration | undefined;
 }
 
 export function displayFeature(deps: Partial<DisplayDeps> = {}): FeatureSpec<DisplayConfig> {
@@ -29,12 +32,16 @@ export function displayFeature(deps: Partial<DisplayDeps> = {}): FeatureSpec<Dis
 		},
 		table: DISPLAY_TABLE,
 		factory: (pi, handle) => {
-			runtime = createDisplay({ timers, handle, getCtx: () => current });
+			// `getAllTools()` builds a fresh list on every call, so nothing may call it per render for long:
+			// the renderer asks about a tool only until the registry names it.
+			const registration =
+				deps.registration ?? ((name: string) => pi.getAllTools().find((tool) => tool.name === name));
+			runtime = createDisplay({ timers, handle, getCtx: () => current, registration });
 			pi.on("session_start", (_event, ctx) => {
 				current = ctx;
 			});
-			// One resolver for the entry's whole life: the compact switch is read at resolve time, so an
-			// apply that turns display off hands every future resolve back to pi without re-registration.
+			// One resolver for the entry's whole life: the mode is read at resolve time, so an apply that
+			// turns display off hands every future resolve back without re-registration.
 			pi.registerToolRenderer((toolName, next) => runtime!.resolve(toolName, next));
 			pi.on("tool_execution_start", (event, ctx) => {
 				current = ctx;
@@ -43,6 +50,12 @@ export function displayFeature(deps: Partial<DisplayDeps> = {}): FeatureSpec<Dis
 			pi.on("tool_execution_end", (event, ctx) => {
 				current = ctx;
 				runtime!.onToolEnd(event.toolCallId);
+			});
+			// A row without a result is running while a run is on and cut short once it is over; pi offers
+			// no per-run flag to read, so the controller keeps one from these two events.
+			pi.on("agent_start", (_event, ctx) => {
+				current = ctx;
+				runtime!.onAgentStart();
 			});
 			pi.on("message_update", (event, ctx) => {
 				if (event.message.role !== "assistant") return;

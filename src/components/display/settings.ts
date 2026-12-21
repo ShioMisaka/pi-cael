@@ -7,7 +7,7 @@ import { bool, defineTable, localized as L, oneOf, type SettingsOf } from "../..
 export const DISPLAY_TABLE = defineTable({
 	id: "display",
 	title: L("Compact tool rows", "紧凑工具行"),
-	summary: L("Pi's built-in tools render as one compact row each.", "pi 的内置工具各占一行紧凑显示。"),
+	summary: L("Every tool call renders as one compact row.", "每个工具调用各占一行紧凑显示。"),
 	constraints: [],
 	settings: [
 		bool({
@@ -21,13 +21,13 @@ export const DISPLAY_TABLE = defineTable({
 		}),
 		oneOf({
 			key: "tools",
-			default: "compact",
-			options: ["compact", "off"],
+			default: "all",
+			options: ["all", "compact", "off"],
 			legacy: ["display.tools"],
 			label: L("Compact tool rows", "紧凑工具行"),
 			description: L(
-				"Only pi's eight built-in tools (read, bash, powershell, edit, write, grep, find, ls) render as one compact row each; other tools are never touched, and expanding a row shows pi's own rendering.",
-				"只有 pi 的八个内置工具（read、bash、powershell、edit、write、grep、find、ls）各占一行紧凑显示；其他工具不受影响，展开后的行是 pi 自己的渲染。",
+				"Which tools render as one compact row: every tool, MCP servers and other extensions included (all); only pi's eight built-in tools (read, bash, powershell, edit, write, grep, find, ls), the others untouched (compact); or none (off). Expanding a row always shows the tool's own full rendering.",
+				"哪些工具各占一行紧凑显示：所有工具，包括 MCP 服务器和其他扩展的（all）；只有 pi 的八个内置工具（read、bash、powershell、edit、write、grep、find、ls），其他工具不受影响（compact）；都不（off）。展开后的行始终是该工具自己的完整渲染。",
 			),
 		}),
 		oneOf({

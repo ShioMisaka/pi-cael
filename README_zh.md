@@ -20,7 +20,7 @@ pi install git:github.com/ShioMisaka/pi-cael-status-bar
 | 入口 | 做什么 | 命令 |
 | --- | --- | --- |
 | 提示词增强（`enhance`） | 发送前把编辑器里的草稿改写成更清楚的提示词 | `Alt+E`、`/enhance` |
-| 紧凑工具行（`display`） | pi 内置工具的调用各占一行，按 pi 自己的键展开 | — |
+| 紧凑工具行（`display`） | 每个工具调用各占一行，MCP 服务器和其他扩展的工具也在内；按 pi 自己的键展开 | — |
 | 提醒（`attention`） | 一轮运行结束时播放提示音、在标题上加标记 | — |
 | 面板 | 每个入口的每一项设置，搜索、作用域、恢复默认、插件操作 | `/cael`、`/cael <标识>` |
 | 状态栏（`statusBar`，插件） | pi 的三行状态栏，带每秒 token 数的仪表 | `/cael:status-bar` |
@@ -50,7 +50,7 @@ pi install git:github.com/ShioMisaka/pi-cael-status-bar
 | 键 | 默认值 | 取值 | 旧键 | 含义 |
 | --- | --- | --- | --- | --- |
 | `cael.display.enabled` | 开 |  |  | 关闭后恢复 pi 自己的工具行和工作状态。 |
-| `cael.display.tools` | compact | compact · off | `piPrism.display.tools` | 只有 pi 的八个内置工具（read、bash、powershell、edit、write、grep、find、ls）各占一行紧凑显示；其他工具不受影响，展开后的行是 pi 自己的渲染。 |
+| `cael.display.tools` | all | all · compact · off | `piPrism.display.tools` | 哪些工具各占一行紧凑显示：所有工具，包括 MCP 服务器和其他扩展的（all）；只有 pi 的八个内置工具（read、bash、powershell、edit、write、grep、find、ls），其他工具不受影响（compact）；都不（off）。展开后的行始终是该工具自己的完整渲染。 |
 | `cael.display.icons` | nerd | nerd · ascii | `piPrism.icons` | 终端没有 Nerd Font 时选 ascii；与状态栏的图标设置互相独立。 |
 | `cael.display.thinking` | 开 |  | `piPrism.display.thinking` | 模型流出思考内容时，在 pi 的工作状态里显示 Thinking… Ns。 |
 
@@ -97,7 +97,7 @@ pi install git:github.com/ShioMisaka/pi-cael-status-bar
 ## 已知冲突
 
 - 另一个设置 pi 底栏的扩展：状态栏开着时会替换它。
-- 另一个渲染工具行的扩展：紧凑工具行关掉后会把行交还给 pi，但两个渲染器同时开着时，后注册的说了算。
+- 另一个渲染工具行的扩展（比如 `pi-mcp-adapter`）：`cael.display.tools` 为 `all` 时 Cael 的行覆盖所有工具，展开后才显示该工具自己的渲染；关掉，或者保持 `compact`，另一个扩展的行就会回来。解析器从不调用 `next()` 的扩展，无论 Cael 怎么设置都保留自己的行。
 - 旧的 `pi-prism-status-bar` 和 Cael 同时装着：Cael 启动时会提醒你更新到 `pi-cael-status-bar`；面板在它的页面上提供 `Switch address`。
 - 两个扩展占用同一个命令名或快捷键：pi 保留先注册的那个。
 

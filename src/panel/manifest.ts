@@ -19,7 +19,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
 		id: "display",
 		kind: "component",
 		title: { en: "Compact tool rows", zh: "紧凑工具行" },
-		summary: { en: "Pi's built-in tools render as one compact row each.", zh: "pi 的内置工具各占一行紧凑显示。" },
+		summary: { en: "Every tool call renders as one compact row.", zh: "每个工具调用各占一行紧凑显示。" },
 	},
 	{
 		id: "attention",

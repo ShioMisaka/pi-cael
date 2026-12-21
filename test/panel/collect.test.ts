@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { CHANNELS, type FeatureSpec, runFeature, type SettingTable, send } from "../../src/core/index.ts";
 import { collect } from "../../src/panel/index.ts";
+import { CAEL_VERSION } from "../../src/version.ts";
 import { createRig, type Rig } from "../support/host.ts";
 import { ATTENTION } from "../support/panel.ts";
 
@@ -32,7 +33,7 @@ test("collect: every answering entry arrives resolved, with its modified count a
 	assert.deepEqual(changed, []);
 	assert.equal(data.busy, true);
 	assert.equal(data.piVersion, "1.10.0");
-	assert.equal(data.caelVersion, "0.1.0");
+	assert.equal(data.caelVersion, CAEL_VERSION);
 	const attention = data.entries.find((entry) => entry.id === "attention");
 	assert.ok(attention !== undefined);
 	assert.equal(attention.status, "ok");

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { panelLanguage } from "../../src/core/index.ts";
 import { hintLine, type Model, pageModule } from "../../src/panel/index.ts";
+import { CAEL_VERSION } from "../../src/version.ts";
 import { close, env, fakePort, frame, plain, press as pressWith, run, start, texts } from "../support/panel.ts";
 
 /** The about page of a model, its cursor moved down `times`. */
@@ -16,7 +17,7 @@ test("about: the about page shows both versions, the protocol, both file paths a
 	const model = start();
 	const about = at(model, 0);
 	const lines = texts(pageModule("about")!.view(about, frame(80))).map((line) => line.trimEnd());
-	assert.equal(lines[0], "  Cael                  0.1.0");
+	assert.equal(lines[0], `  Cael                  ${CAEL_VERSION}`);
 	assert.equal(lines[1], "  pi                    1.10.0");
 	assert.equal(lines[2], "  Protocol              1");
 	assert.equal(lines[3], `  User file             ${model.data.paths.user}`);
@@ -49,7 +50,7 @@ test("welcome: the welcome page shows once and leaving it writes cael.panel.welc
 			.at(-1)
 			?.render(80)
 			.map((line) => line.replace(/\x1b\[[0-9;]*m/g, "")) ?? [];
-	assert.ok(first.some((line) => line.includes("Cael 0.1.0 is installed")));
+	assert.ok(first.some((line) => line.includes(`Cael ${CAEL_VERSION} is installed`)));
 	assert.ok(first.some((line) => line.includes("Attention alerts")));
 	rig.components.at(-1)?.handleInput?.("x");
 	for (let i = 0; i < 100; i += 1) {

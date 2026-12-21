@@ -20,7 +20,7 @@ Requirements: pi 1.10.0 or newer, Node 22.19 or newer, `git` on `PATH` for the i
 | Entry | What it does | Command |
 | --- | --- | --- |
 | Prompt enhance (`enhance`) | Rewrites the editor draft as a clearer prompt before it is sent | `Alt+E`, `/enhance` |
-| Compact tool rows (`display`) | Shows pi's built-in tool calls as one row each, expandable with pi's own key | — |
+| Compact tool rows (`display`) | Shows every tool call as one row each, MCP servers and other extensions included, expandable with pi's own key | — |
 | Attention alerts (`attention`) | Plays a sound and marks the title when a run ends | — |
 | The panel | Every setting of every entry, search, scopes, resets, plugin operations | `/cael`, `/cael <id>` |
 | Status bar (`statusBar`, a plugin) | Pi's three-row status bar with the tokens-per-second meter | `/cael:status-bar` |
@@ -50,7 +50,7 @@ Each entry has one table. A value may be set in the user file (`~/.pi/agent/sett
 | Key | Default | Values | Old key | Meaning |
 | --- | --- | --- | --- | --- |
 | `cael.display.enabled` | on |  |  | Off shows pi's own tool rows and working status again. |
-| `cael.display.tools` | compact | compact · off | `piPrism.display.tools` | Only pi's eight built-in tools (read, bash, powershell, edit, write, grep, find, ls) render as one compact row each; other tools are never touched, and expanding a row shows pi's own rendering. |
+| `cael.display.tools` | all | all · compact · off | `piPrism.display.tools` | Which tools render as one compact row: every tool, MCP servers and other extensions included (all); only pi's eight built-in tools (read, bash, powershell, edit, write, grep, find, ls), the others untouched (compact); or none (off). Expanding a row always shows the tool's own full rendering. |
 | `cael.display.icons` | nerd | nerd · ascii | `piPrism.icons` | Choose ascii for a terminal without a Nerd Font; independent of the status bar's Icons. |
 | `cael.display.thinking` | on |  | `piPrism.display.thinking` | Shows Thinking… Ns in pi's working status while the model streams thinking. |
 
@@ -97,7 +97,7 @@ The old keys under `piPrism.*` keep working. When Cael finds some in effect, `/c
 ## Known conflicts
 
 - Another extension that sets pi's footer: the status bar replaces it while it is on.
-- Another extension that renders tool rows: compact tool rows hand the rows back to pi when switched off, but two renderers on at once draw whichever registered last.
+- Another extension that renders tool rows, `pi-mcp-adapter` among them: with `cael.display.tools` on `all` Cael's rows cover every tool and show the tool's own rendering only when expanded; switched off, or left on `compact`, the other extension's rows come back. An extension whose renderer resolver never calls `next()` keeps its rows whatever Cael does.
 - The old `pi-prism-status-bar` installed next to Cael: Cael notices at startup and asks you to update it to `pi-cael-status-bar`; the panel offers `Switch address` on its page.
 - Two extensions claiming the same command name or shortcut: pi keeps the first.
 

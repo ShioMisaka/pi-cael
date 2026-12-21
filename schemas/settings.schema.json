@@ -890,6 +890,7 @@
                 "tools": {
                   "type": "string",
                   "enum": [
+                    "all",
                     "compact",
                     "off"
                   ]

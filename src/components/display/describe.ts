@@ -2,15 +2,18 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { hyperlink, stripTerminalSequences } from "@earendil-works/pi-tui";
 import type { Brush } from "../../core/index.ts";
-import { type Builtin, isShell } from "./classify.ts";
+import { type Builtin, isShell, type Kind } from "./classify.ts";
+import type { Pill } from "./pill.ts";
 
 // The compact rows re-implement the slivers of pi's own renderers that name a call's arguments and count a result,
 // because this package never imports pi's values. pi's rules are the source of truth, applied to the `unknown` pi
 // hands the renderer: a result shape from an older session or another tool reads as empty instead of throwing.
 
-/** How the row paints its pieces: the theme's brushes plus where the session runs, so paths can be shortened. */
+/** How the row paints its pieces: the theme's brushes and pill plus where the session runs, so paths can be shortened. */
 export interface Look {
 	brush: Brush;
+	/** The identity chip, or the bare name where the theme has no surface to tint. */
+	pill: Pill;
 	hyperlinks: boolean;
 	cwd: string;
 	home: string;
@@ -23,7 +26,7 @@ export const shownPath = (text: string, separator: string = sep): string =>
 	separator === "/" ? text : text.split(separator).join("/");
 
 /** Tool args and errors come from the model or a command: flatten line breaks/tabs and strip ANSI and control/format characters so one value cannot break the single-line row. */
-const inlineText = (raw: string): string =>
+export const inlineText = (raw: string): string =>
 	stripTerminalSequences(raw)
 		.replace(/[\r\n\t]+/g, " ")
 		.replace(/\p{Cc}|\p{Cf}/gu, "");
@@ -161,7 +164,7 @@ export const resultTextOf = (result: unknown): string => {
 	return text;
 };
 
-const hasImage = (result: ResultLike | undefined): boolean => {
+export const hasImage = (result: ResultLike | undefined): boolean => {
 	const content = result?.content;
 	return (
 		Array.isArray(content) &&
@@ -184,23 +187,17 @@ const countLines = (text: string): number => {
 	return lines.length;
 };
 
-const truncatedWarning = (tool: Builtin, details: Record<string, unknown>, look: Look): string[] => {
+/** `⚠ truncated` when the result was cut: by a limit (`truncation.truncated`), or by saving the full output to a file — a shell tool does that (`fullOutputPath`, or the failed attempt, `fullOutputError`), and pi's MCP renderer reads the same `fullOutputPath` for any tool. */
+export const truncatedWarning = (shell: boolean, details: Record<string, unknown>, look: Look): string[] => {
 	const truncation = argsOf(details.truncation);
-	// A shell tool also cuts by saving the full output to a file — or trying to; both mean the row shows a cut.
-	const shell = isShell(tool);
 	const cut =
 		Boolean(truncation.truncated) ||
-		(shell && (details.fullOutputPath !== undefined || details.fullOutputError !== undefined));
+		details.fullOutputPath !== undefined ||
+		(shell && details.fullOutputError !== undefined);
 	return cut ? [look.brush.fg("warning", "⚠ truncated")] : [];
 };
 
-const shellMetrics = (
-	tool: "bash" | "powershell",
-	text: string,
-	isError: boolean,
-	details: Record<string, unknown>,
-	look: Look,
-): string[] => {
+const shellMetrics = (text: string, isError: boolean, details: Record<string, unknown>, look: Look): string[] => {
 	const metrics: string[] = [];
 	if (isError) {
 		// pi appends its status sentence after the command's output, so a log line of the command's own can say `exit code N`
@@ -215,7 +212,7 @@ const shellMetrics = (
 		// pi appends its truncation notice as a final paragraph, so the count stops there, over the shown output only.
 		metrics.push(look.brush.fg("dim", `${countLines(cutNotice(text))} lines`));
 	}
-	metrics.push(...truncatedWarning(tool, details, look));
+	metrics.push(...truncatedWarning(true, details, look));
 	return metrics;
 };
 
@@ -264,8 +261,8 @@ export function metricsOf(
 ): string[] {
 	const a = argsOf(args);
 	const details = argsOf(result?.details);
-	if (isShell(tool)) return shellMetrics(tool, resultTextOf(result), isError, details, look);
 	// A failed read, write, edit, grep, find or ls has nothing to count: its text is the error message.
+	if (isShell(tool)) return shellMetrics(resultTextOf(result), isError, details, look);
 	if (isError) return [];
 	let metrics: string[] = [];
 	switch (tool) {
@@ -299,7 +296,7 @@ export function metricsOf(
 			void _exhaustive;
 		}
 	}
-	metrics.push(...truncatedWarning(tool, details, look));
+	metrics.push(...truncatedWarning(isShell(tool), details, look));
 	return metrics;
 }
 
@@ -313,7 +310,7 @@ const EXIT_CODE_SENTENCE = /^Command exited with code (\d+)$/;
 const STATUS_SENTENCES = [EXIT_CODE_SENTENCE, /^Command terminated without an exit code$/, /^Command timed out after /];
 
 /** The one-line error note: the first line of the error text that says something, in the error colour. */
-export function errorNote(tool: Builtin, result: ResultLike | undefined, look: Look): string {
+export function errorNote(tool: Kind, result: ResultLike | undefined, look: Look): string {
 	const shell = isShell(tool);
 	const lines = resultTextOf(result)
 		.split("\n")
@@ -327,4 +324,17 @@ export function errorNote(tool: Builtin, result: ResultLike | undefined, look: L
 	// aborted command has no exit code, so this note is where the row says what happened.
 	if (lines.length === 1 && EXIT_CODE_SENTENCE.test(lines[0]!)) return "";
 	return look.brush.fg("error", lines[0]!);
+}
+
+/** pi's sentences for a call the user cut short: the agent loop records `Operation aborted` for every call not finished when its run was aborted, and the bash tool closes its own output with `Command aborted`. */
+const ABORTED = ["Operation aborted", "Command aborted"];
+
+/** Whether an error result is pi saying the call was cut short rather than the tool failing: both sentences are appended as a paragraph of their own, so the last line is one of them exactly. */
+export function interrupted(result: ResultLike | undefined): boolean {
+	const last = resultTextOf(result)
+		.split("\n")
+		.map((line) => inlineText(line).trim())
+		.filter((line) => line !== "")
+		.at(-1);
+	return last !== undefined && ABORTED.includes(last);
 }

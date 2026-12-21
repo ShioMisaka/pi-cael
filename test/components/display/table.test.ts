@@ -8,7 +8,7 @@ test("table: display matches section I of the requirements", () => {
 		DISPLAY_TABLE.settings.map((d) => [d.key, d.type, d.default, d.options ?? null, d.legacy ?? []]),
 		[
 			["enabled", "boolean", true, null, []],
-			["tools", "enum", "compact", ["compact", "off"], ["display.tools"]],
+			["tools", "enum", "all", ["all", "compact", "off"], ["display.tools"]],
 			["icons", "enum", "nerd", ["nerd", "ascii"], ["icons"]],
 			["thinking", "boolean", true, null, ["display.thinking"]],
 		],
