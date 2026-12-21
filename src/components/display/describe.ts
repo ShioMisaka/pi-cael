@@ -44,7 +44,8 @@ export function pathText(raw: unknown, look: Look, empty = "..."): string {
 	const absolute = resolve(look.cwd, raw);
 	const fromCwd = relative(look.cwd, absolute);
 	const insideCwd = fromCwd !== "" && !fromCwd.startsWith("..") && !isAbsolute(fromCwd);
-	const painted = look.brush.fg("dim", inlineText(insideCwd ? shownPath(fromCwd) : shortenHome(absolute, look.home)));
+	const shown = shownPath(insideCwd ? fromCwd : shortenHome(absolute, look.home));
+	const painted = look.brush.fg("dim", inlineText(shown));
 	// The link always points at the absolute path, even when the visible label is shortened.
 	return look.hyperlinks ? hyperlink(painted, pathToFileURL(absolute).href) : painted;
 }
