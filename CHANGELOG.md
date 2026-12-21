@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-21
+
 ### Added
 
 - The attention alerts component as its own entry: the same synthesised sounds and title dots as the old status bar, driven by `cael.attention.*` with the old `piPrism.attention.*` keys as fallback, and four actions (three sound previews and clearing the dot) for the panel.
