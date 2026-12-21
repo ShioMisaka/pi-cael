@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Internal
+
+- `scripts/generate.mjs --plugin <dir>` loads the plugin's table by file URL, so it runs on Windows too.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
