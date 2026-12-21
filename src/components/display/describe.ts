@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { hyperlink, stripTerminalSequences } from "@earendil-works/pi-tui";
 import type { Brush } from "../../core/index.ts";
@@ -18,6 +18,10 @@ export interface Look {
 
 const INVALID_ARG = "[invalid arg]";
 
+/** A shown path uses forward slashes on every platform: Windows' `relative` answers with backslashes, and the row's text and its tests name paths one way. */
+export const shownPath = (text: string, separator: string = sep): string =>
+	separator === "/" ? text : text.split(separator).join("/");
+
 /** Tool args and errors come from the model or a command: flatten line breaks/tabs and strip ANSI and control/format characters so one value cannot break the single-line row. */
 const inlineText = (raw: string): string =>
 	stripTerminalSequences(raw)
@@ -29,7 +33,7 @@ const shortenHome = (absolute: string, home: string): string => {
 	const fromHome = relative(home, absolute);
 	if (fromHome === "") return "~";
 	if (fromHome.startsWith("..") || isAbsolute(fromHome)) return absolute;
-	return `~/${fromHome}`;
+	return `~/${shownPath(fromHome)}`;
 };
 
 export function pathText(raw: unknown, look: Look, empty = "..."): string {
@@ -40,7 +44,7 @@ export function pathText(raw: unknown, look: Look, empty = "..."): string {
 	const absolute = resolve(look.cwd, raw);
 	const fromCwd = relative(look.cwd, absolute);
 	const insideCwd = fromCwd !== "" && !fromCwd.startsWith("..") && !isAbsolute(fromCwd);
-	const painted = look.brush.fg("dim", inlineText(insideCwd ? fromCwd : shortenHome(absolute, look.home)));
+	const painted = look.brush.fg("dim", inlineText(insideCwd ? shownPath(fromCwd) : shortenHome(absolute, look.home)));
 	// The link always points at the absolute path, even when the visible label is shortened.
 	return look.hyperlinks ? hyperlink(painted, pathToFileURL(absolute).href) : painted;
 }

@@ -9,6 +9,7 @@ import {
 	metricsOf,
 	pathText,
 	type ResultLike,
+	shownPath,
 } from "../../../src/components/display/describe.ts";
 import { LOOK } from "../../support/display.ts";
 import { paint, plain } from "../../support/theme.ts";
@@ -239,4 +240,12 @@ test("errorNote: the first line that says something, bash's status sentences ski
 	);
 	assert.equal(errorNote("edit", text(""), LOOK), "");
 	assert.equal(errorNote("edit", undefined, LOOK), "");
+});
+
+test("describe: a shown path uses forward slashes on every platform, whatever the separator relative() answered with", () => {
+	// Windows' path.relative answers with backslashes; the row's text and these tests name paths one way.
+	assert.equal(shownPath("src\\x.ts", "\\"), "src/x.ts");
+	assert.equal(shownPath("a\\b\\c", "\\"), "a/b/c");
+	assert.equal(shownPath("src/x.ts", "/"), "src/x.ts");
+	assert.equal(shownPath("C:\\Users\\me", "\\"), "C:/Users/me");
 });
