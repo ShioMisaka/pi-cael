@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Builtin } from "../../../src/components/display/classify.ts";
@@ -20,7 +21,8 @@ test("pathText: relative to cwd inside it, ~ under home, absolute elsewhere, all
 	assert.equal(pathText("/home/me/.pi/src/x.ts", LOOK), paint("dim", "src/x.ts"));
 	assert.equal(pathText("src/x.ts", LOOK), paint("dim", "src/x.ts"));
 	assert.equal(pathText("/home/me/other/y.md", LOOK), paint("dim", "~/other/y.md"));
-	assert.equal(pathText("/etc/hosts", LOOK), paint("dim", "/etc/hosts"));
+	// Built from the platform's own root: an absolute path elsewhere is shown absolute, wherever that is.
+	assert.equal(pathText(resolve("/", "etc/hosts"), LOOK), paint("dim", shownPath(resolve("/", "etc/hosts"))));
 	assert.equal(pathText("", LOOK), paint("dim", "..."));
 	assert.equal(pathText("", LOOK, "."), paint("dim", "."));
 	assert.equal(pathText(undefined, LOOK), paint("dim", "..."), "arguments still streaming: no path yet");
