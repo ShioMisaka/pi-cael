@@ -124,22 +124,20 @@ Install Cael, then update the status bar to its new address (`pi install git:git
 
 ## Performance
 
-Measured on Linux, Node 24, pi 1.10.0 (`node scripts/measure.mjs`; single runs vary by about ±50 ms):
+Measured on Linux, Node 24, pi 1.11.0 (`node scripts/measure.mjs`; single runs vary by about ±50 ms on a quiet machine, far more on a busy one):
 
 | Measurement | Median | p90 |
 | --- | --- | --- |
-| Measurement | Median | p90 |
-| --- | --- | --- |
-| startup, without Cael (10 runs) | 412 ms | 443 ms |
-| startup, with the four entries (10 runs) | 785 ms | 1157 ms |
-| render home, 40 columns, en (300 calls) | 0.4 ms | 0.7 ms |
-| render home, 80 columns, en (300 calls) | 0.5 ms | 0.7 ms |
-| render home, 120 columns, zh (300 calls) | 0.6 ms | 0.7 ms |
-| render settings, 40 columns, zh (300 calls) | 0.1 ms | 0.2 ms |
-| render settings, 80 columns, en (300 calls) | 0.2 ms | 0.2 ms |
-| render settings, 120 columns, en (300 calls) | 0.2 ms | 0.3 ms |
+| startup, without Cael (10 runs) | 238 ms | 282 ms |
+| startup, with the four entries (10 runs) | 312 ms | 343 ms |
+| render home, 40 columns, en (300 calls) | 0.1 ms | 0.2 ms |
+| render home, 80 columns, en (300 calls) | 0.2 ms | 0.2 ms |
+| render home, 120 columns, zh (300 calls) | 0.2 ms | 0.2 ms |
+| render settings, 40 columns, zh (300 calls) | 0.0 ms | 0.1 ms |
+| render settings, 80 columns, en (300 calls) | 0.1 ms | 0.1 ms |
+| render settings, 120 columns, en (300 calls) | 0.1 ms | 0.1 ms |
 
-Opening the panel waits a fixed 150 ms for every entry to answer, then draws. A key press repaints in well under a frame, and an idle panel holds no timer. Loading the four entries adds 220–370 ms to pi's start on this machine — about 50–90 ms per entry, at or just over the 50 ms each was meant to cost.
+Opening the panel waits a fixed 150 ms for every entry to answer, then draws. A key press repaints in well under a frame, and an idle panel holds no timer. Loading the four entries adds about 75 ms to pi's start on this machine — 10 to 35 ms per entry by pi's own timing (`PI_TIMING=1`), within the 50 ms each was meant to cost. The panel's UI is why the panel entry is cheap: its component, pages and painting load the first time `/cael` runs and never while pi starts, and that load hides inside the collect window, so the first opening is as fast as any other. Before it moved there, the panel entry cost about 230–300 ms on the first start after a reboot — when every extension's TypeScript is transpiled again — and about 40–60 ms on a warm start (pi's own timing, with eleven other packages installed); now about 70 ms and about 35 ms.
 
 ## Not tested
 

@@ -1,68 +1,22 @@
+// The panel as one feature: switched by nothing, registered always, answering the protocol like any entry.
+// This file is also the panel's whole startup path — what the guard loads inside start() — so it carries the
+// session_start notices, the completions and /cael's first step, and reaches the UI (show.ts) through one
+// dynamic import and nothing static: a session that never opens the panel never loads it (N3).
+
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
-import {
-	type ActionDoneMessage,
-	busOf,
-	CHANNELS,
-	decodeActionDone,
-	type FeatureSpec,
-	getLeaf,
-	type Level,
-	notify,
-	onMessage,
-	openSettingsStore,
-	requestId,
-	type SettingValue,
-	send,
-	settingsPaths,
-} from "../core/index.ts";
+import { type FeatureSpec, type Level, notify } from "../core/index.ts";
 import { CAEL_VERSION } from "../version.ts";
 import { CATALOG } from "./catalog.ts";
-import { type Collected, collect, DEFAULTS, opened, type PanelDeps, refreshed } from "./collect.ts";
-import { type PanelComponent, panelComponent } from "./component.ts";
-import { type Env, keyNamesOf } from "./keys.ts";
+import { collect, DEFAULTS, type PanelDeps } from "./collect.ts";
 import { MANIFEST } from "./manifest.ts";
 import { msgPanel } from "./messages.ts";
-import { init, type Port, reloadCount } from "./model.ts";
 import { startupNotices } from "./notices.ts";
-import { classify, OP_TIMEOUT_MS, type OpResult, type PiBinary, type PluginOp, piBinary } from "./ops.ts";
-import { panelEntry } from "./pages/about.ts";
+import { classify, OP_TIMEOUT_MS, piBinary } from "./ops.ts";
 import { PANEL_TABLE, type PanelConfig } from "./settings.ts";
-import { painterOf } from "./ui/paint.ts";
+import type { PanelSession, PanelUi } from "./show.ts";
 
 const COMMAND_DESCRIPTION = "Cael: open the settings panel, or /cael <id> for one entry";
-
-/** The overlay's full-screen form: anchored top-left, the whole width and as tall as the terminal allows. */
-const OVERLAY = {
-	overlay: true,
-	overlayOptions: () => ({ anchor: "top-left", row: 0, col: 0, width: "100%", maxHeight: "100%" }) as const,
-} as const;
-
-async function requestAction(
-	bus: ReturnType<typeof busOf>,
-	target: string,
-	action: string,
-	args: Readonly<Record<string, SettingValue>> | undefined,
-	deps: PanelDeps,
-): Promise<ActionDoneMessage | undefined> {
-	const id = requestId();
-	let settle: (message: ActionDoneMessage | undefined) => void = () => undefined;
-	const answer = new Promise<ActionDoneMessage | undefined>((resolve) => {
-		settle = resolve;
-	});
-	const off = onMessage(bus, CHANNELS.actionDone, decodeActionDone, (message) => {
-		if (message.requestId === id) settle(message);
-	});
-	// An entry that never answers must not hold the hint line busy forever.
-	const timer = deps.timers.setTimeout(() => settle(undefined), deps.collectMs * 4);
-	send(bus, CHANNELS.action, { requestId: id, target, action, args });
-	try {
-		return await answer;
-	} finally {
-		off();
-		deps.timers.clearTimeout(timer);
-	}
-}
 
 /** `/cael`'s argument completions: every id the panel can open, manifest and catalog alike. */
 export function completions(prefix: string): AutocompleteItem[] {
@@ -77,101 +31,40 @@ function refused(ctx: Pick<ExtensionCommandContext, "ui" | "mode">): boolean {
 	return ctx.mode !== "tui";
 }
 
-/** One opening of the panel: collect, build the port, show the overlay, and tell the user what outlived it. */
-async function show(
-	pi: ExtensionAPI,
-	ctx: ExtensionCommandContext,
-	args: string,
-	deps: PanelDeps,
-	busy: () => boolean,
-	session: {
-		welcomeSeen: boolean;
-		binary: PiBinary;
-		run(op: PluginOp, source: string): Promise<OpResult>;
-		cancelOp(): void;
-	},
-): Promise<void> {
-	const store = openSettingsStore({
-		cwd: ctx.cwd,
-		trusted: ctx.isProjectTrusted(),
-		paths: settingsPaths(ctx.cwd),
-		io: deps.io,
-	});
-	const run = (): Promise<Collected> => collect(pi, ctx, { ...deps, busy: busy() });
-	const collected = await run();
-	// The panel's own two settings are read from the files as they are now, not from what the session
-	// started with: the welcome may have been seen in an earlier opening of this very session.
-	const own = panelEntry({ ...init(collected.data, "", "en", true), data: collected.data }).resolved?.values;
-	// A broken or hand-rewritten file must not bring the welcome back within a session: once the page was
-	// left, the session remembers, and the file only adds to that.
-	const language = getLeaf(own, "language");
-	session.welcomeSeen ||= getLeaf(own, "welcomeShown") === true;
-	const model = {
-		...opened(refreshed(init(collected.data, args, language === "zh" ? "zh" : "en", session.welcomeSeen), collected)),
-		binary: session.binary,
-	};
-	let component: PanelComponent | undefined;
-	let done: ((value: undefined) => void) | undefined;
-	const close = (): void => {
-		component?.dispose();
-		done?.(undefined);
-	};
-	const bus = busOf(pi);
-	const port: Port = {
-		set: (scope, namespace, patch) => store.set(scope, namespace, patch),
-		clear: (scope, namespace, keys) => store.clear(scope, namespace, keys),
-		action: (target, action, actionArgs) => requestAction(bus, target, action, actionArgs, deps),
-		notify: (level, text) => notify(ctx, level, text),
-		hint: (kind, text) => component?.patch((m) => ({ ...m, hint: { kind, text } })),
-		patch: (fn) => component?.patch(fn),
-		refresh: async () => {
-			const next = await run();
-			component?.patch((m) => refreshed(m, next));
-		},
-		reload: async () => {
-			close();
-			await ctx.reload();
-		},
-		reloadWhenIdle: async () => {
-			await ctx.waitForIdle();
-			close();
-			await ctx.reload();
-		},
-		// The card is another overlay: the panel goes first, and the bus tells the plugin to show it (B21).
-		openCard: (target) => {
-			close();
-			send(bus, CHANNELS.open, { target });
-		},
-		close,
-		run: (op, source) => session.run(op, source),
-		cancelOp: () => session.cancelOp(),
-	};
+/** What a test may swap for the feature beyond the collect round: how the UI loads, so a module that fails to can be rehearsed. */
+export interface PanelFeatureDeps extends PanelDeps {
+	readonly loadUi?: () => Promise<PanelUi>;
+}
+
+/**
+ * The panel's UI, loaded the first time /cael runs. A module that throws while evaluating becomes one error
+ * notice — what the guard gives a feature that fails while loading (F3) — and the opening ends there.
+ */
+async function loadUi(
+	ctx: Pick<ExtensionCommandContext, "ui">,
+	load: (() => Promise<PanelUi>) | undefined,
+): Promise<PanelUi | undefined> {
 	try {
-		await ctx.ui.custom<undefined>((tui, theme, keybindings, finish) => {
-			done = finish;
-			const env: Env = { lang: model.lang, keys: keyNamesOf(keybindings) };
-			component = panelComponent(model, { tui, theme: painterOf(theme), done: close }, env, port, deps.timers);
-			return component;
-		}, OVERLAY);
-	} finally {
-		if (component?.model.page.kind !== "welcome") session.welcomeSeen = true;
-		component?.dispose();
+		return await (load ?? ((): Promise<PanelUi> => import("./show.ts")))();
+	} catch (reason) {
+		const detail = reason instanceof Error ? reason.message : String(reason);
+		notify(ctx, "error" satisfies Level, msgPanel.failedToLoad(detail));
+		return undefined;
 	}
-	// A reload-bound change outlives the panel; a toast is what reminds the user of it (B10).
-	const pending = reloadCount(component?.model ?? model);
-	if (pending > 0) notify(ctx, "warning" satisfies Level, msgPanel.needReload(pending));
 }
 
 /** The panel as one feature: switched by nothing, registered always, answering the protocol like any entry. */
-export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelConfig> {
-	const options: PanelDeps = { ...DEFAULTS, ...deps };
+export function panelFeature(deps: Partial<PanelFeatureDeps> = {}): FeatureSpec<PanelConfig> {
+	// The UI loader is the feature's own seam; the rest belongs to the collect round and travels with every opening.
+	const { loadUi: load, ...round } = deps;
+	const options: PanelDeps = { ...DEFAULTS, ...round };
 	const state = { open: false, busy: false, api: undefined as ExtensionAPI | undefined };
 	// The operations run through pi.exec one at a time; a second request aborts the first instead of racing it.
 	const controller = { current: undefined as AbortController | undefined };
-	const session = {
+	const session: PanelSession = {
 		welcomeSeen: false,
 		binary: piBinary(),
-		run: async (op: PluginOp, source: string): Promise<OpResult> => {
+		run: async (op, source) => {
 			controller.current?.abort();
 			const mine = new AbortController();
 			controller.current = mine;
@@ -217,7 +110,13 @@ export function panelFeature(deps: Partial<PanelDeps> = {}): FeatureSpec<PanelCo
 						// One overlay at a time: a second `/cael` while it is open does nothing.
 						state.open = true;
 						try {
-							await show(pi, ctx, args, options, () => state.busy, session);
+							// The round starts before the UI loads, so the import hides inside the collect window the panel
+							// waits in anyway: the first `/cael` of a session opens as fast as any other. When the UI fails
+							// to load, the round it started still ends by itself when its window closes.
+							const first = collect(pi, ctx, { ...options, busy: state.busy });
+							const ui = await loadUi(ctx, load);
+							if (ui === undefined) return;
+							await ui.show(pi, ctx, args, options, () => state.busy, session, first);
 						} finally {
 							state.open = false;
 						}

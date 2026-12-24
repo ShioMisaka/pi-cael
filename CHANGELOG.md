@@ -10,11 +10,13 @@
 ### Changed
 
 - `cael.display.tools` gains `all`, now the default, which covers every tool; `compact` keeps its meaning of pi's eight built-in tools only, and `off` still hands every row back.
+- The panel's UI loads the first time `/cael` runs instead of on every start, so a session that never opens the panel no longer pays for it and pi draws its first frame sooner — most of all on the first start after a reboot. The first `/cael` of a session opens as fast as any other. A UI that fails to load is one error notice suggesting `/reload`, and the next `/cael` tries again.
 
 ### Internal
 
 - `scripts/generate.mjs --plugin <dir>` loads the plugin's table by file URL, so it runs on Windows too.
 - `src/core`: six Nerd Font code points for the tool kinds in `NF`, and `CORE_VERSION` 0.2.0 — the status bar plugin's copy of the core needs a re-sync.
+- `src/panel/show.ts` is the panel's UI path, reached from `feature.ts` through one dynamic import; the entry loads `feature.ts` instead of the facade, and `test/boundaries.test.ts` holds that the startup path imports no panel UI.
 
 ## [0.1.0] - 2026-12-21
 

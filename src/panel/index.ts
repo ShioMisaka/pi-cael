@@ -1,4 +1,6 @@
-// The one facade of the panel: the entry, the tests and nothing else import its files directly (`test/boundaries.test.ts`).
+// The one facade of the panel: the tests reach its files only through here (`test/boundaries.test.ts`). The
+// entry is the one import that does not: it loads feature.ts, the startup path, so the UI this facade
+// re-exports stays out of pi's way until /cael runs.
 
 export {
 	CATALOG,
@@ -16,7 +18,7 @@ export {
 	refreshed,
 } from "./collect.ts";
 export { type PanelComponent, type PanelHost, panelComponent } from "./component.ts";
-export { completions, panelFeature } from "./feature.ts";
+export { completions, type PanelFeatureDeps, panelFeature } from "./feature.ts";
 export {
 	activeBindings,
 	type Binding,

@@ -124,20 +124,20 @@ pi install git:github.com/ShioMisaka/pi-cael-status-bar
 
 ## 性能
 
-在 Linux、Node 24、pi 1.10.0 上测得（`node scripts/measure.mjs`；单次运行有约 ±50 毫秒的波动）：
+在 Linux、Node 24、pi 1.11.0 上测得（`node scripts/measure.mjs`；机器空闲时单次运行有约 ±50 毫秒的波动，忙碌时大得多）：
 
 | Measurement | Median | p90 |
 | --- | --- | --- |
-| startup, without Cael (10 runs) | 412 ms | 443 ms |
-| startup, with the four entries (10 runs) | 785 ms | 1157 ms |
-| render home, 40 columns, en (300 calls) | 0.4 ms | 0.7 ms |
-| render home, 80 columns, en (300 calls) | 0.5 ms | 0.7 ms |
-| render home, 120 columns, zh (300 calls) | 0.6 ms | 0.7 ms |
-| render settings, 40 columns, zh (300 calls) | 0.1 ms | 0.2 ms |
-| render settings, 80 columns, en (300 calls) | 0.2 ms | 0.2 ms |
-| render settings, 120 columns, en (300 calls) | 0.2 ms | 0.3 ms |
+| startup, without Cael (10 runs) | 238 ms | 282 ms |
+| startup, with the four entries (10 runs) | 312 ms | 343 ms |
+| render home, 40 columns, en (300 calls) | 0.1 ms | 0.2 ms |
+| render home, 80 columns, en (300 calls) | 0.2 ms | 0.2 ms |
+| render home, 120 columns, zh (300 calls) | 0.2 ms | 0.2 ms |
+| render settings, 40 columns, zh (300 calls) | 0.0 ms | 0.1 ms |
+| render settings, 80 columns, en (300 calls) | 0.1 ms | 0.1 ms |
+| render settings, 120 columns, en (300 calls) | 0.1 ms | 0.1 ms |
 
-打开面板时固定等 150 毫秒让每个入口应答，然后绘制。按一个键到重绘远少于一帧，空闲时面板不持有任何定时器。在这台机器上，加载四个入口让 pi 的启动多 220 到 370 毫秒——每个入口 50 到 90 毫秒，正好在"每个 50 毫秒"的预算上或略超。
+打开面板时固定等 150 毫秒让每个入口应答，然后绘制。按一个键到重绘远少于一帧，空闲时面板不持有任何定时器。在这台机器上，加载四个入口让 pi 的启动多约 75 毫秒——按 pi 自己的计时（`PI_TIMING=1`），每个入口 10 到 35 毫秒，在"每个 50 毫秒"的预算之内。面板入口之所以便宜，是因为面板的界面（组件、各页面和绘制）在第一次运行 `/cael` 时才加载，启动时不加载；这次加载藏在本就要等的收集窗口里，所以第一次打开和之后一样快。挪过去之前，面板入口在每次重启后的第一次启动——那时每个扩展的 TypeScript 都要重新转译——要约 230 到 300 毫秒，热启动约 40 到 60 毫秒（pi 自己的计时，另装有 11 个包）；现在分别约 70 毫秒和约 35 毫秒。
 
 ## 没有实测的
 

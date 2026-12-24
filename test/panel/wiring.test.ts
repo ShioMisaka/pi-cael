@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { CHANNELS, type FeatureSpec, type SettingTable, send } from "../../src/core/index.ts";
+import type { Rig } from "../support/host.ts";
 import { ATTENTION, close, ENHANCE, open, type PanelRig, panelRig } from "../support/panel.ts";
 
 const feature = (id: string, table: SettingTable): FeatureSpec<unknown> => ({
@@ -90,6 +91,45 @@ test("wiring: rpc mode notifies, print and json do nothing", async (t) => {
 		assert.equal(quiet.overlays.length, 0);
 		assert.deepEqual(quiet.toasts, []);
 	}
+});
+
+test("wiring: /cael starts the collect round before the panel's UI loads", async (t) => {
+	// The module load hides inside the collect window the panel waits in anyway, so the first /cael of a session
+	// opens as fast as any other. What the order means on the bus: the opening's apply is already sent when the
+	// UI loads — the one the startup notices sent is the other.
+	let wired: Rig | undefined;
+	let appliesWhenTheUiLoaded = 0;
+	const rig = await panelRig(t, {
+		before: (inner) => {
+			wired = inner;
+		},
+		loadUi: async () => {
+			appliesWhenTheUiLoaded = wired?.sent().filter((message) => message.channel === CHANNELS.apply).length ?? 0;
+			return import("../../src/panel/show.ts");
+		},
+	});
+	assert.equal(appliesWhenTheUiLoaded, 2);
+	await close(rig);
+});
+
+test("wiring: a panel UI that fails to load is one error notice, and the next /cael tries again", async (t) => {
+	let fail = true;
+	const rig = await panelRig(t, {
+		// The first load throws while evaluating, as a broken module would; the second one is the real UI.
+		loadUi: async () => {
+			if (fail) throw new Error("boom");
+			return import("../../src/panel/show.ts");
+		},
+	});
+	assert.deepEqual(rig.toasts, [
+		["cael: The panel could not be loaded (boom). Run /reload to load it again.", "error"],
+	]);
+	assert.equal(rig.overlays.length, 0);
+	// The failed opening released the one-overlay guard.
+	fail = false;
+	await open(rig);
+	assert.equal(rig.overlays.length, 1);
+	await close(rig);
 });
 
 test("wiring: an unparsable user file opens the panel read-only and names the file", async (t) => {

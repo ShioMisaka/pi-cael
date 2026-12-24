@@ -8,6 +8,11 @@ export const msgPanel = {
 	// Opening the panel.
 	unknownId: (id: string): Localized => localized(`No entry named "${id}".`, `没有名为"${id}"的条目。`),
 	terminalOnly: localized("The panel is available in the terminal only.", "面板只在终端模式下可用。"),
+	failedToLoad: (reason: string): Localized =>
+		localized(
+			`The panel could not be loaded (${reason}). Run /reload to load it again.`,
+			`面板加载失败（${reason}）。运行 /reload 重新加载。`,
+		),
 	readOnly: (path: string): Localized =>
 		localized(
 			`${path} is not valid JSON; the panel is read-only until it is fixed.`,

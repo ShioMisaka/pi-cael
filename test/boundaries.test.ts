@@ -23,21 +23,28 @@ function sourceFiles(dir: string): string[] {
 
 const files = [...sourceFiles("src"), ...sourceFiles("entries")];
 
-const SPECIFIER_PATTERNS = [
+const STATIC_PATTERNS = [
 	/from\s*"([^"]+)"/g, // static imports and `export … from`
 	/\bimport\s*"([^"]+)"/g, // side-effect imports
-	/\bimport\(\s*"([^"]+)"\s*\)/g, // dynamic imports
 ] as const;
+const DYNAMIC_PATTERN = /\bimport\(\s*"([^"]+)"\s*\)/g; // dynamic imports
+const SPECIFIER_PATTERNS = [...STATIC_PATTERNS, DYNAMIC_PATTERN] as const;
 
 /** Every import specifier in a source text: `from "…"`, `import "…"` and `import("…")`, including `import type` and `export … from`. */
-function specifiersIn(source: string): string[] {
+function specifiersIn(source: string, patterns: readonly RegExp[] = SPECIFIER_PATTERNS): string[] {
 	const found = new Set<string>();
-	for (const pattern of SPECIFIER_PATTERNS) for (const m of source.matchAll(pattern)) found.add(m[1]!);
+	for (const pattern of patterns) for (const m of source.matchAll(pattern)) found.add(m[1]!);
 	return [...found];
 }
 
 function specifiersOf(file: string): string[] {
 	return specifiersIn(readFileSync(path.join(ROOT, file), "utf8"));
+}
+
+/** The imports of a file that load a module: the static ones without the `import type` statements, which are erased before anything loads. */
+function runtimeSpecifiersOf(file: string): string[] {
+	const runtime = readFileSync(path.join(ROOT, file), "utf8").replaceAll(/^(?:import|export)\s+type\s[^;]*;/gm, "");
+	return specifiersIn(runtime, STATIC_PATTERNS);
 }
 
 /** A relative specifier resolved to a repo-root-relative posix path, or `undefined` when it is a bare one. */
@@ -145,10 +152,11 @@ test("entries: an entry imports only the core facade, the version constants and 
 				target === "src/version.ts" ||
 				target === `src/components/${name}/index.ts` ||
 				target === `src/components/${name}/settings.ts` ||
-				// The panel's table lives in its own file, which imports nothing but the core; its facade is the
-				// feature the entry loads late, like a component's.
+				// The panel's table lives in its own file, which imports nothing but the core. The panel is the one
+				// feature whose facade is not what the entry loads late: the facade re-exports its whole UI, and
+				// the entry must not pay for that on every start, so it loads the feature's wiring instead.
 				target === "src/panel/settings.ts" ||
-				(name === "panel" && target === "src/panel/index.ts");
+				(name === "panel" && target === "src/panel/feature.ts");
 			assert.ok(
 				allowed,
 				`${file} imports "${spec}": an entry imports only src/core/index.ts, src/version.ts and its own feature's table or facade`,
@@ -209,4 +217,59 @@ test("layers: the panel imports only its own folder, the core facade, the versio
 			);
 		}
 	}
+});
+
+// The panel's UI is the one part of Cael a session never needs until /cael runs, and pi loads every module an
+// entry reaches before it draws its first frame. So the entry reaches the feature's wiring, and the wiring
+// reaches the UI through one dynamic import and nothing static. This list is the whole startup path inside the
+// panel: a new startup import is a deliberate line here, not a quiet few dozen milliseconds on every start.
+const PANEL_STARTUP = new Set([
+	"src/panel/feature.ts", // the wiring: /cael's first step and the session_start notices
+	"src/panel/settings.ts", // the table the entry carries
+	"src/panel/catalog.ts", // the completions, and the old status bar's address for the notices
+	"src/panel/status-bar-table.ts", // the catalog re-exports it
+	"src/panel/manifest.ts", // the completions
+	"src/panel/collect.ts", // the round the startup notices are built from
+	"src/panel/messages.ts", // what the notices say
+	"src/panel/notices.ts", // the two startup notices
+	"src/panel/model.ts", // legacyInEffect, which the legacy notice counts with
+	"src/panel/ops.ts", // where the running pi binary is, for the plugin operations
+]);
+
+test("panel: the startup path imports no panel UI; the UI loads when /cael first runs", () => {
+	// Every module pi loads for the entry before its first frame: what the entry carries, plus what the guard
+	// loads inside start(), each followed through the imports that survive type stripping. A dynamic import
+	// below the entry is the lazy edge this test protects, so it is not followed.
+	const loaded = new Set<string>();
+	const walk = (file: string): void => {
+		if (loaded.has(file)) return;
+		loaded.add(file);
+		for (const spec of runtimeSpecifiersOf(file)) {
+			const target = resolvesTo(file, spec);
+			if (target !== undefined) walk(target);
+		}
+	};
+	const entry = "entries/panel.ts";
+	walk(entry);
+	const late = specifiersIn(readFileSync(path.join(ROOT, entry), "utf8"), [DYNAMIC_PATTERN]);
+	for (const spec of late) {
+		const target = resolvesTo(entry, spec);
+		if (target !== undefined) walk(target);
+	}
+	for (const file of loaded) {
+		assert.ok(
+			!within(file, "src/panel") || PANEL_STARTUP.has(file),
+			`${file} loads while pi starts: the panel's UI loads when /cael first runs, or it joins PANEL_STARTUP on purpose`,
+		);
+	}
+	// The list stays honest: a file nothing on the startup path imports anymore leaves it.
+	for (const file of PANEL_STARTUP) {
+		assert.ok(loaded.has(file), `${file} is on the panel's startup list but nothing on the startup path imports it`);
+	}
+	const wiring = specifiersOf("src/panel/feature.ts");
+	assert.ok(wiring.includes("./show.ts"), "src/panel/feature.ts no longer reaches ./show.ts");
+	assert.ok(
+		!runtimeSpecifiersOf("src/panel/feature.ts").includes("./show.ts"),
+		"src/panel/feature.ts imports ./show.ts statically: the UI would load on every start again",
+	);
 });

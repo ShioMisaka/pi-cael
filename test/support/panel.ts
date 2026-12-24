@@ -31,6 +31,7 @@ import {
 	type Model,
 	type OpResult,
 	type Painter,
+	type PanelFeatureDeps,
 	type Port,
 	panelFeature,
 	type Result,
@@ -358,6 +359,8 @@ export async function panelRig(
 		fresh?: boolean;
 		/** Runs after the welcome marker and before any feature is wired: files, settings, installed packages. */
 		before?: (rig: Rig) => void;
+		/** Stands in for the dynamic import of the panel's UI, for a test that rehearses a module failing to load. */
+		loadUi?: PanelFeatureDeps["loadUi"];
 	} = {},
 ): Promise<PanelRig> {
 	const rig = createRig(t, options);
@@ -396,7 +399,7 @@ export async function panelRig(
 	options.before?.(rig);
 	// pi's real theme, so the painted frames are the ones a terminal would show.
 	const theme = await realTheme("dark");
-	runFeature(rig.pi, panelFeature({ timers: rig.timers, collectMs: 150 }));
+	runFeature(rig.pi, panelFeature({ timers: rig.timers, collectMs: 150, loadUi: options.loadUi }));
 	for (const spec of options.features ?? []) runFeature(rig.pi, spec);
 	await rig.fire("session_start");
 	const prig: PanelRig = { ...rig, overlays, components, keys, reloads, idles, pending: Promise.resolve() };
@@ -406,9 +409,19 @@ export async function panelRig(
 
 /** Runs `/cael` again on the same session and lets the collect window pass. */
 export async function open(rig: PanelRig, args = ""): Promise<void> {
-	rig.pending = rig.command("cael", args);
-	rig.timers.tick(200);
-	await new Promise<void>((resolve) => setImmediate(resolve));
+	const mounted = rig.components.length;
+	let settled = false;
+	rig.pending = rig.command("cael", args).then(() => {
+		settled = true;
+	});
+	// The panel's UI loads through a dynamic import the first time /cael runs, and a module load is real
+	// asynchronous I/O: the component can mount a few event-loop turns after /cael was invoked. Wait for that
+	// mount — or for a /cael that was refused or ignored, which mounts nothing and returns at once — letting the
+	// collect window pass on the way: the clock moves only while something is waiting on it.
+	for (let turn = 0; turn < 2000 && !settled && rig.components.length === mounted; turn += 1) {
+		if (rig.timers.pending() > 0) rig.timers.tick(200);
+		await new Promise<void>((resolve) => setImmediate(resolve));
+	}
 }
 
 /** Closes the open panel and lets the `/cael` call return. */
