@@ -117,6 +117,7 @@ function openLanguage(model: Model): Result {
 export const ABOUT: readonly Binding[] = [
 	{
 		key: "enter",
+		also: ["l"],
 		label: msgPanel.language,
 		when: (model) => rowAt(model)?.id === "language",
 		run: openLanguage,

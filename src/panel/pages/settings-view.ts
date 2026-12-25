@@ -7,10 +7,10 @@ import { type Frame, type Mark, type Span, spans } from "../ui/paint.ts";
 import { compact, fit } from "../ui/text.ts";
 import { inScopeFile, scopeLabel } from "./edits.ts";
 import { windowStart } from "./home.ts";
-import { actionAt, actionLock, actionsOf, rowAt, type SettingsRow, settingsRows } from "./settings.ts";
+import { actionLock, rowAt, type SettingsRow, settingsRows } from "./settings.ts";
 import { displayValue, effectiveValue, rowTakes, takesLine } from "./values.ts";
 
-function rowLine(model: Model, entry: Entry, row: SettingsRow, selected: boolean, frame: Frame): readonly Span[] {
+function rowLine(entry: Entry, row: SettingsRow, selected: boolean, frame: Frame): readonly Span[] {
 	const { width } = frame;
 	const t = (message: Localized): string => pickText(message, frame.lang);
 	const base = selected ? { bg: "selectedBg" as const } : {};
@@ -20,16 +20,9 @@ function rowLine(model: Model, entry: Entry, row: SettingsRow, selected: boolean
 		const label = `[${t(msgPanel.resetEntryHere(t(entry.title)))}]`;
 		line = fit(`  ${label}`, width);
 		if (selected) marks.push({ col: 2, len: visibleWidth(label), fg: frame.accent, bold: true });
-	} else if (row.kind === "actions") {
-		let col = 2;
-		const parts = actionsOf(entry).map((action, index) => {
-			const label = `[${t(action.label)}]`;
-			if (index === actionAt(model, entry))
-				marks.push({ col, len: visibleWidth(label), fg: frame.accent, bold: true });
-			col += visibleWidth(label) + 2;
-			return label;
-		});
-		line = fit(`  ${parts.join("  ")}`, width);
+	} else if (row.kind === "action") {
+		const lock = actionLock(entry) === undefined ? "" : `  ${t(msgPanel.locked)}`;
+		line = fit(`  ${t(row.label)}${lock} ›`, width);
 	} else {
 		const { def } = row;
 		const value = effectiveValue(entry, def);
@@ -64,7 +57,7 @@ export function settingsView(model: Model, frame: Frame, rows: number): readonly
 	const list = settingsRows(model, entry);
 	const cursor = Math.min(cursorOf(model), Math.max(0, list.length - 1));
 	const start = windowStart(cursor, list.length, rows);
-	return list.slice(start, start + rows).map((row, at) => rowLine(model, entry, row, start + at === cursor, frame));
+	return list.slice(start, start + rows).map((row, at) => rowLine(entry, row, start + at === cursor, frame));
 }
 
 /** The one notice a setting's description shows, the most important first (B4, B6). */
@@ -91,12 +84,12 @@ export function describe(model: Model, frame: Frame): readonly Localized[] {
 	const row = rowAt(model);
 	if (row === undefined || entry === undefined) return [];
 	if (row.kind === "reset") return [msgPanel.confirmResetAll(pickText(entry.title, frame.lang), scopeLabel(model))];
-	if (row.kind === "actions") {
+	if (row.kind === "action") {
 		const lock = actionLock(entry);
+		// A locked action names why; an open one says what it does next to the plugin's own command.
 		if (lock !== undefined) return [lock];
-		return entry.commands === undefined || entry.commands.length === 0
-			? [msgPanel.actionsHere]
-			: [msgPanel.commands(entry.commands.map((command) => command.name).join(", "))];
+		const commands = entry.commands?.map((command) => command.name).join(", ");
+		return commands === undefined || commands === "" ? [row.label] : [row.label, msgPanel.commands(commands)];
 	}
 	const notice = noticeFor(model, entry, row.def);
 	if (notice !== undefined) return [row.def.description, notice];

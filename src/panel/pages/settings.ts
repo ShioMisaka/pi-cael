@@ -11,7 +11,7 @@ import { displayValue, lineCount } from "./values.ts";
 /** The rows of a settings page: one per setting, then the action row when the entry has actions, then the reset. */
 export type SettingsRow =
 	| { readonly kind: "setting"; readonly key: string; readonly def: SettingDef }
-	| { readonly kind: "actions" }
+	| { readonly kind: "action"; readonly id: string; readonly label: Localized }
 	| { readonly kind: "reset" };
 
 const matchesRow = (def: SettingDef, search: string): boolean => {
@@ -38,23 +38,11 @@ export function settingsRows(model: Model, entry: Entry | undefined): readonly S
 	const rows: SettingsRow[] = entry.table.settings
 		.filter((def) => matchesRow(def, model.search))
 		.map((def) => ({ kind: "setting" as const, key: def.key, def }));
-	// A search narrows to settings; the action row waits until the list is whole again.
-	if (model.search === "" && actionsOf(entry).length > 0) rows.push({ kind: "actions" });
+	// A search narrows to settings; the actions wait until the list is whole again.
+	if (model.search === "") for (const action of actionsOf(entry)) rows.push({ kind: "action", ...action });
 	rows.push({ kind: "reset" });
 	return rows;
 }
-
-const actionKey = (id: string): string => `actions:${id}`;
-
-/** Which of the action row's actions is chosen; left and right move it (decision 17). */
-export const actionAt = (model: Model, entry: Entry): number => model.cursors[actionKey(entry.id)] ?? 0;
-
-const stepAction = (model: Model, entry: Entry, delta: number): Model => {
-	const count = actionsOf(entry).length;
-	if (count === 0) return model;
-	const at = (actionAt(model, entry) + delta + count) % count;
-	return { ...model, cursors: { ...model.cursors, [actionKey(entry.id)]: at } };
-};
 
 export const rowAt = (model: Model): SettingsRow | undefined => {
 	const entry = pageEntry(model);
@@ -68,10 +56,23 @@ const is =
 		return kind !== undefined && kinds.includes(kind);
 	};
 
+/** A boolean row: there editing is a flip, so Space stays the switch it always was. */
+const onBoolean = (model: Model): boolean => {
+	const row = rowAt(model);
+	return row?.kind === "setting" && row.def.type === "boolean";
+};
+
+function openRow(model: Model): Result {
+	const entry = pageEntry(model);
+	const row = rowAt(model);
+	return entry !== undefined && row?.kind === "setting" ? openEdit(model, entry, row.def) : { model, tasks: [] };
+}
+
 function runAction(model: Model): Result {
 	const entry = pageEntry(model);
 	if (entry === undefined) return { model, tasks: [] };
-	const action = actionsOf(entry)[actionAt(model, entry)];
+	const row = rowAt(model);
+	const action = row?.kind === "action" ? row : undefined;
 	if (action === undefined) return { model, tasks: [] };
 	const label = pickText(action.label, model.lang);
 	const title = pickText(entry.title, model.lang);
@@ -120,27 +121,30 @@ export function confirmResetAll(model: Model, entry: Entry): Model {
 	return { ...model, mode: { kind: "confirm", lines, yes: resetTasks(model, entry, keys, title) } };
 }
 
-const onUsableActions = (model: Model): boolean => {
+const onUsableAction = (model: Model): boolean => {
 	const entry = pageEntry(model);
-	return is("actions")(model) && entry !== undefined && actionLock(entry) === undefined;
+	return is("action")(model) && entry !== undefined && actionLock(entry) === undefined;
 };
 
 export const SETTINGS: readonly Binding[] = [
-	{ key: "left", label: msgPanel.choose, when: onUsableActions, run: (model) => step(model, -1) },
-	{ key: "right", label: msgPanel.choose, when: onUsableActions, run: (model) => step(model, 1) },
-	{ key: "enter", label: msgPanel.run, when: onUsableActions, run: runAction },
+	// Each action is a row of its own, so `h` stays "back" everywhere and `l` runs like Enter.
+	{ key: "enter", also: ["l"], label: msgPanel.run, when: onUsableAction, run: runAction },
 	{
 		key: "enter",
+		also: ["l"],
 		label: msgPanel.edit,
 		when: is("setting"),
-		run: (model) => {
-			const entry = pageEntry(model);
-			const row = rowAt(model);
-			return entry !== undefined && row?.kind === "setting" ? openEdit(model, entry, row.def) : { model, tasks: [] };
-		},
+		run: openRow,
+	},
+	// Space stays the switch it was on a boolean, where editing is a flip.
+	{
+		key: "space",
+		when: onBoolean,
+		run: openRow,
 	},
 	{
 		key: "enter",
+		also: ["l"],
 		label: msgPanel.resetAll,
 		when: is("reset"),
 		run: (model) => {
@@ -149,7 +153,8 @@ export const SETTINGS: readonly Binding[] = [
 		},
 	},
 	{
-		key: "ctrl+r",
+		key: "x",
+		also: ["ctrl+r"],
 		label: msgPanel.resetHere,
 		when: is("setting"),
 		run: (model) => {
@@ -160,11 +165,6 @@ export const SETTINGS: readonly Binding[] = [
 		},
 	},
 ];
-
-const step = (model: Model, delta: number): Result => {
-	const entry = pageEntry(model);
-	return entry === undefined ? { model, tasks: [] } : { model: stepAction(model, entry, delta), tasks: [] };
-};
 
 registerPage("settings", {
 	bindings: SETTINGS,

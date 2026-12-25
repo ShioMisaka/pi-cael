@@ -21,7 +21,10 @@ test("view: home renders the full layout at 76 columns and the compact one at 36
 	const wide = view(start(), frame(WIDE));
 	assert.match(texts(wide)[0] ?? "", /^┌─ \/cael ─+ Search: ______ ─┐$/);
 	assert.match(inner(wide[3] ?? []), /^ {2}● Prompt enhance\s+enhance\s+on {10,}›$/);
-	assert.equal(inners(wide).at(-3)?.trimStart(), "type to search · enter open · space toggle · tab scope · esc back");
+	assert.equal(
+		inners(wide).at(-3)?.trimStart(),
+		"enter toggle · l open · j/k move · / search · tab scope · h back · q quit",
+	);
 	const zh = view({ ...start(), lang: "zh" }, frame(WIDE, { lang: "zh" }));
 	assert.match(inner(zh[3] ?? []), /● 提示词增强/);
 	assert.equal(inner(zh[2] ?? []), "  组件");
@@ -43,7 +46,7 @@ test("view: the window is only as tall as its content, closed by a top border th
 	assert.equal(inner(lines[1] ?? []), "");
 	assert.equal(inner(lines[2] ?? []), "  Components");
 	assert.equal(inner(lines[12] ?? []), "─".repeat(WIDE));
-	assert.match(inner(lines[15] ?? []), /^ {2}type to search/);
+	assert.match(inner(lines[15] ?? []), /^ {2}enter toggle/);
 	assert.equal(inner(lines.at(-2) ?? []), "");
 });
 
@@ -91,7 +94,7 @@ test("view: a list taller than the window scrolls and keeps the cursor visible w
 	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
 	assert.equal(inner(lines.at(-2) ?? []), "");
 	assert.ok(inners(lines).some((line) => /● About|About {10,}cael/.test(line)));
-	assert.match(inners(lines).at(-3) ?? "", /esc back$/);
+	assert.match(inners(lines).at(-3) ?? "", /q quit$/);
 	// The list gives up its rows before the description does: four rows here, then the rule.
 	assert.equal(inners(lines)[4], "─".repeat(WIDE));
 });
@@ -156,16 +159,16 @@ test("view: the settings page renders 76 and 36 columns in both languages with a
 						?.trimStart()
 						.startsWith(lang === "en" ? "Files: " : "文件: "),
 				);
-				assert.match(shown.at(-4) ?? "", /esc back$|返回$/);
+				assert.match(shown.at(-4) ?? "", /q quit$|q 退出$/);
 				// On a narrow window the line keeps the keys nearest the end, back above all.
-				assert.equal(shown.at(-4)?.trimEnd().split(" · ").at(-1), lang === "en" ? "esc back" : "esc 返回");
+				assert.equal(shown.at(-4)?.trimEnd().split(" · ").at(-1), lang === "en" ? "q quit" : "q 退出");
 				assert.ok(shown.some((line) => line.includes(lang === "en" ? "Thinking depth" : "思考深度")));
 			}
 		}
 	}
 });
 
-test("view: the plugin page shows its commands and its action row", () => {
+test("view: the plugin page shows one row per action, each naming the plugin's command", () => {
 	const actions = [
 		{ id: "card", label: localized("Open card", "打开卡片") },
 		{ id: "update", label: localized("Update", "更新") },
@@ -173,11 +176,18 @@ test("view: the plugin page shows its commands and its action row", () => {
 	];
 	const model = start({ overrides: { statusBar: { actions } } }, "statusBar");
 	const shown = inners(view(model, frame(WIDE)));
-	assert.ok(shown.some((line) => line.includes("[Open card]  [Update]  [Uninstall]")));
-	const onActions = press(press(press(press(model, "\x1b[B").model, "\x1b[B").model, "\x1b[B").model, "\x1b[B").model;
+	// Each action is a row of its own, between the settings and the reset.
+	assert.equal(shown[6], "  Open card ›");
+	assert.equal(shown[7], "  Update ›");
+	assert.equal(shown[8], "  Uninstall ›");
+	// The plugin's own three follow the three the entry declares.
+	assert.equal(shown[9], "  Open card ›");
+	assert.equal(shown[12], "  [Reset Status bar in this scope]");
+	const onActions = press(press(press(press(model, "j").model, "j").model, "j").model, "j").model;
 	const described = inners(view(onActions, frame(WIDE)));
-	assert.equal(described.at(-6)?.trim(), "Commands: cael:status-bar");
-	assert.match(described.at(-4) ?? "", /left choose · right choose · enter run/);
+	assert.equal(described.at(-6)?.trim(), "Open card");
+	assert.equal(described.at(-5)?.trim(), "Commands: cael:status-bar");
+	assert.match(described.at(-4) ?? "", /enter run/);
 });
 
 test("view: an open popup takes the description's place and grows the window by what it adds", () => {

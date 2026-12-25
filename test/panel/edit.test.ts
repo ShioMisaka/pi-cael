@@ -11,7 +11,7 @@ const downs = (model: Model, count: number): Model => {
 const types = (model: Model, text: string): Model =>
 	[...text].reduce((acc, char) => press(acc, char, env()).model, model);
 const buffer = (model: Model): string =>
-	model.mode === undefined || model.mode.kind === "confirm"
+	model.mode === undefined || model.mode.kind === "confirm" || model.mode.kind === "search"
 		? ""
 		: model.mode.kind === "choose"
 			? String(model.mode.cursor)

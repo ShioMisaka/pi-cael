@@ -6,10 +6,10 @@ import { ATTENTION, ENHANCE, frame, press, sampleData, start } from "../support/
 
 const kinds = (model: Model) => settingsRows(model, pageEntry(model)).map((row) => row.kind);
 
-test("settings: rows list every setting, then the action row and the reset row; search filters by label in either language and by key", () => {
+test("settings: rows list every setting, then one row per action and the reset row; search filters by label in either language and by key", () => {
 	const actions = [{ id: "preview-done", label: localized("Preview done", "试听完成") }];
 	const model = start({ overrides: { attention: { actions } } }, "attention");
-	assert.deepEqual(kinds(model), ["setting", "setting", "setting", "actions", "reset"]);
+	assert.deepEqual(kinds(model), ["setting", "setting", "setting", "action", "reset"]);
 	assert.deepEqual(kinds({ ...model, search: "volume" }), ["setting", "reset"]);
 	assert.deepEqual(kinds({ ...model, lang: "zh", search: "音量" }), ["setting", "reset"]);
 	assert.deepEqual(kinds({ ...model, search: "sound" }), ["setting", "reset"]);

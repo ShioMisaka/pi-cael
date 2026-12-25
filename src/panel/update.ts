@@ -1,4 +1,13 @@
-import { activeBindings, clamp, type Env, matches } from "./keys.ts";
+import { activeBindings, clamp, type Env, matches, withCursor } from "./keys.ts";
+
+const GG = {
+	key: "g" as const,
+	when: () => true,
+	run: (): Result => {
+		throw new Error("unreachable");
+	},
+};
+
 import type { Model, Task } from "./model.ts";
 
 export interface Result {
@@ -12,7 +21,11 @@ export interface Result {
  * set its own — the hint line belongs to what is happening now.
  */
 export function update(model: Model, data: string, env: Env): Result {
-	const ready = clamp(model);
+	// A pending `g` is over unless the key completes it: the next key is otherwise handled as itself.
+	if (model.chord === "g" && matches(env, GG, data)) {
+		return { model: { ...withCursor(clamp(model), 0), chord: undefined }, tasks: [] };
+	}
+	const ready = model.chord === undefined ? clamp(model) : clamp({ ...model, chord: undefined });
 	for (const binding of activeBindings(ready)) {
 		if (!binding.when(ready) || !matches(env, binding, data)) continue;
 		return binding.run({ ...ready, hint: undefined }, env, data);

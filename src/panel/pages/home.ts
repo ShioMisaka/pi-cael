@@ -114,9 +114,21 @@ export function toggleTasks(model: Model, id: string): readonly Task[] {
 }
 
 export const HOME: readonly Binding[] = [
-	{ key: "enter", label: msgPanel.open, when: (model) => canOpen(cursorRow(model)), run: openRow },
+	// `l` is the way in; on a row with no page behind it, it does what Enter does.
+	{ key: "l", label: msgPanel.open, when: (model) => canOpen(cursorRow(model)), run: openRow },
 	{
 		key: "enter",
+		label: msgPanel.toggle,
+		also: ["space"],
+		when: (model) => togglable(cursorRow(model)),
+		run: (model) => {
+			const row = cursorRow(model);
+			return row?.kind === "entry" ? { model, tasks: toggleTasks(model, row.entry.id) } : { model, tasks: [] };
+		},
+	},
+	{
+		key: "enter",
+		also: ["l"],
 		label: msgPanel.install,
 		when: (model) => {
 			const row = cursorRow(model);
@@ -129,18 +141,10 @@ export const HOME: readonly Binding[] = [
 	},
 	{
 		key: "enter",
+		also: ["l"],
 		label: msgPanel.migrate,
 		when: (model) => cursorRow(model)?.kind === "legacy",
 		run: (model) => ({ model: confirmMigrate(model), tasks: [] }),
-	},
-	{
-		key: "space",
-		label: msgPanel.toggle,
-		when: (model) => togglable(cursorRow(model)),
-		run: (model) => {
-			const row = cursorRow(model);
-			return row?.kind === "entry" ? { model, tasks: toggleTasks(model, row.entry.id) } : { model, tasks: [] };
-		},
 	},
 ];
 

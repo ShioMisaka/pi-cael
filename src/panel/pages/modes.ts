@@ -9,9 +9,9 @@ import {
 	type SettingTable,
 	type SettingValue,
 } from "../../core/index.ts";
-import { type Binding, type Result, registerMode } from "../keys.ts";
+import { type Binding, move, type Result, registerMode } from "../keys.ts";
 import { msgPanel } from "../messages.ts";
-import { type Entry, type Mode, type Model, pageEntry } from "../model.ts";
+import { cursorKey, type Entry, type Mode, type Model, pageEntry } from "../model.ts";
 import type { Frame, Span } from "../ui/paint.ts";
 import { fit } from "../ui/text.ts";
 import { panelEntry } from "./about.ts";
@@ -74,7 +74,7 @@ const targetOf = (model: Model): Target | undefined => {
 	// The about page edits the panel's own table, which is no row of the home list.
 	const entry = pageEntry(model) ?? (model.page.kind === "about" ? panelEntry(model) : undefined);
 	const mode = model.mode;
-	if (entry === undefined || mode === undefined || mode.kind === "confirm") return undefined;
+	if (entry === undefined || mode === undefined || mode.kind === "confirm" || mode.kind === "search") return undefined;
 	const def = entry.table?.settings.find((row) => row.key === mode.key);
 	return def === undefined ? undefined : { entry, def };
 };
@@ -183,29 +183,80 @@ function confirmed(model: Model): Result {
 }
 
 /** The keys of an open mode; the page's own keys wait until it closes. */
-export const MODE: readonly Binding[] = [
-	{ key: "tui.select.up", when: is("choose"), run: (model) => ({ model: moved(model, -1), tasks: [] }) },
-	{ key: "tui.select.down", when: is("choose"), run: (model) => ({ model: moved(model, 1), tasks: [] }) },
-	{ key: "left", when: is("int"), run: (model) => ({ model: stepped(model, -1), tasks: [] }) },
-	{ key: "right", when: is("int"), run: (model) => ({ model: stepped(model, 1), tasks: [] }) },
-	{ key: "printable", when: is("int"), run: (model, _env, data) => ({ model: typed(model, data, true), tasks: [] }) },
-	{ key: "printable", when: is("str"), run: (model, _env, data) => ({ model: typed(model, data, false), tasks: [] }) },
-	{ key: "backspace", when: is("int", "str"), run: (model) => ({ model: backspaced(model), tasks: [] }) },
-	{ key: "enter", label: msgPanel.choose, when: is("choose"), run: chosen },
-	{ key: "enter", label: msgPanel.save, when: is("int", "str"), run: committed },
-	{ key: "enter", label: msgPanel.yes, when: is("confirm"), run: confirmed },
+/**
+ * The keys while the search line is in use: every letter is text, so `j` and `k` type too; the arrows
+ * still move, Enter ends the typing and keeps the filter, Esc clears it (B1).
+ */
+const SEARCH: readonly Binding[] = [
+	{ key: "tui.select.up", when: is("search"), run: (model) => ({ model: step(model, -1), tasks: [] }) },
+	{ key: "tui.select.down", when: is("search"), run: (model) => ({ model: step(model, 1), tasks: [] }) },
+	{ key: "printable", when: is("search"), run: (model, _env, data) => ({ model: searched(model, data), tasks: [] }) },
+	{
+		key: "backspace",
+		when: is("search"),
+		run: (model) => ({ model: { ...model, search: model.search.slice(0, -1) }, tasks: [] }),
+	},
+	{
+		key: "enter",
+		label: msgPanel.searchDone,
+		when: is("search"),
+		run: (model) => ({ model: { ...model, mode: undefined }, tasks: [] }),
+	},
 	{
 		key: "tui.select.cancel",
 		label: msgPanel.cancel,
-		when: (model) => model.mode !== undefined,
+		when: is("search"),
+		run: (model) => ({ model: { ...model, search: "", mode: undefined }, tasks: [] }),
+	},
+];
+
+/** The keys of an open popup; the page's own keys wait until it closes. */
+export const MODE: readonly Binding[] = [
+	...SEARCH,
+	{ key: "k", also: ["tui.select.up"], when: is("choose"), run: (model) => ({ model: moved(model, -1), tasks: [] }) },
+	{ key: "j", also: ["tui.select.down"], when: is("choose"), run: (model) => ({ model: moved(model, 1), tasks: [] }) },
+	{ key: "h", also: ["left"], when: is("int"), run: (model) => ({ model: stepped(model, -1), tasks: [] }) },
+	{ key: "l", also: ["right"], when: is("int"), run: (model) => ({ model: stepped(model, 1), tasks: [] }) },
+	{ key: "printable", when: is("int"), run: (model, _env, data) => ({ model: typed(model, data, true), tasks: [] }) },
+	{ key: "printable", when: is("str"), run: (model, _env, data) => ({ model: typed(model, data, false), tasks: [] }) },
+	{ key: "backspace", when: is("int", "str"), run: (model) => ({ model: backspaced(model), tasks: [] }) },
+	{ key: "enter", also: ["l"], label: msgPanel.choose, when: is("choose"), run: chosen },
+	{ key: "enter", label: msgPanel.save, when: is("int", "str"), run: committed },
+	// Enter alone answers a confirmation: `l` does nothing, so a destructive yes is never a slip.
+	{ key: "enter", label: msgPanel.yes, when: is("confirm"), run: confirmed },
+	// `h` and `q` leave a choice or a confirmation; in a typed value they are letters.
+	{
+		key: "h",
+		also: ["q", "tui.select.cancel"],
+		label: msgPanel.cancel,
+		when: is("choose", "confirm"),
+		run: (model) => ({ model: { ...model, mode: undefined }, tasks: [] }),
+	},
+	{
+		key: "tui.select.cancel",
+		also: ["q"],
+		label: msgPanel.cancel,
+		when: is("int", "str"),
 		run: (model) => ({ model: { ...model, mode: undefined }, tasks: [] }),
 	},
 ];
 
+/** One more character of the query: the list narrows as it is typed and the cursor returns to its top. */
+function searched(model: Model, data: string): Model {
+	const cursors = { ...model.cursors, [cursorKey(model.page)]: 0 };
+	return { ...model, search: model.search + (data ?? ""), cursors };
+}
+
+/** The cursor moved while the search line stays in use. */
+function step(model: Model, delta: number): Model {
+	return { ...move({ ...model, mode: undefined }, delta), mode: { kind: "search" } };
+}
+
 /** The mode's box in the lower part of the page body, under the list it edits. */
 export function modesView(model: Model, frame: Frame): readonly (readonly Span[])[] {
 	const mode = model.mode;
-	if (mode === undefined) return [];
+	// The search line lives in the top border; it has no box of its own.
+	if (mode === undefined || mode.kind === "search") return [];
 	const { width } = frame;
 	const t = (message: Localized): string => pickText(message, frame.lang);
 	if (mode.kind === "confirm") return mode.lines.map((line) => [{ text: fit(`  ${t(line)}`, width) }]);

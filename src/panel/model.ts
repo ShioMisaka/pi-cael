@@ -56,6 +56,8 @@ export type Mode =
 	| { readonly kind: "choose"; readonly key: string; readonly cursor: number }
 	| { readonly kind: "int"; readonly key: string; readonly buffer: string; readonly typed: boolean }
 	| { readonly kind: "str"; readonly key: string; readonly buffer: string }
+	/** The search line takes every letter; the query itself is `search`, filtered as it is typed. */
+	| { readonly kind: "search" }
 	| { readonly kind: "confirm"; readonly lines: readonly Localized[]; readonly yes: readonly Task[] };
 
 /** The current content of the hint line: an operation's progress or result replaces the key list until the next key. */
@@ -128,6 +130,8 @@ export interface Model {
 	readonly pending: ReadonlySet<string>;
 	/** Frame of the cursor transition; the adapter advances it and the view only reads it. */
 	readonly glow: 0 | 1 | 2 | 3;
+	/** `g` was pressed and the next key decides whether it was `gg`; any other key simply clears it. */
+	readonly chord: "g" | undefined;
 	/** The most lines the window may take, borders included; the adapter keeps it current and the scroll window is computed from it. */
 	readonly height: number;
 	/** A plugin operation is running: every key but Esc waits, and Esc cancels it. */
@@ -155,6 +159,7 @@ export function init(data: Data, args: string, lang: Lang, welcomeShown: boolean
 		written: new Set(),
 		pending: new Set(),
 		glow: 3,
+		chord: undefined,
 		height: 24,
 		working: false,
 		binary: { command: "pi", args: [] },

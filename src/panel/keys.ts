@@ -18,7 +18,27 @@ export interface Env {
 
 /** Keys that are no pi action: typed text, single keys, and the two the requirements name by key. */
 export type Literal =
-	"printable" | "any" | "enter" | "tab" | "space" | "ctrl+r" | "ctrl+l" | "left" | "right" | "backspace";
+	| "printable"
+	| "any"
+	| "enter"
+	| "tab"
+	| "space"
+	| "ctrl+r"
+	| "ctrl+l"
+	| "ctrl+u"
+	| "ctrl+d"
+	| "left"
+	| "right"
+	| "backspace"
+	| "j"
+	| "k"
+	| "h"
+	| "l"
+	| "q"
+	| "g"
+	| "shift+g"
+	| "x"
+	| "/";
 
 export type Key = Keybinding | Literal;
 
@@ -28,6 +48,11 @@ export type Key = Keybinding | Literal;
  */
 export interface Binding {
 	readonly key: Key;
+	/**
+	 * Keys that run this binding as well but are never named in the hint line: the vim keys are what the
+	 * line shows, and the pi actions a user may have rebound keep working behind them.
+	 */
+	readonly also?: readonly Key[];
 	readonly label?: Localized;
 	when(model: Model): boolean;
 	run(model: Model, env: Env, data: string): Result;
@@ -114,6 +139,17 @@ const LITERALS: ReadonlySet<string> = new Set<Literal>([
 	"left",
 	"right",
 	"backspace",
+	"j",
+	"k",
+	"h",
+	"l",
+	"q",
+	"g",
+	"shift+g",
+	"x",
+	"ctrl+u",
+	"ctrl+d",
+	"/",
 ]);
 
 const LITERAL_NAMES: Record<Literal, string> = {
@@ -127,6 +163,18 @@ const LITERAL_NAMES: Record<Literal, string> = {
 	left: "left",
 	right: "right",
 	backspace: "backspace",
+	"ctrl+u": "ctrl+u",
+	"ctrl+d": "ctrl+d",
+	j: "j",
+	// The two movement keys share one word in the hint line.
+	k: "j/k",
+	h: "h",
+	l: "l",
+	q: "q",
+	g: "g",
+	"shift+g": "G",
+	x: "x",
+	"/": "/",
 };
 
 const isLiteral = (key: Key): key is Literal => typeof key === "string" && LITERALS.has(key);
@@ -147,8 +195,10 @@ export const keyNamesOf = (manager: Pick<KeybindingsManager, "matches" | "getKey
 /** The text a printable key types, or undefined for actions, control keys and release events. */
 export function printable(data: string): string | undefined {
 	const parsed = parseKey(data);
-	if (parsed !== undefined) return parsed.length === 1 ? parsed : undefined;
+	// pi-tui names a single control character too (`backspace`), so a one-character name is not always text.
+	if (parsed !== undefined) return parsed.length === 1 && (parsed.codePointAt(0) ?? 0) >= 0x20 ? parsed : undefined;
 	// A non-ASCII character arrives whole and has no key id: anything that is neither an escape nor a control is text.
+	// A control character arrives whole as well: Backspace and Escape are not text.
 	if (data === "" || data.startsWith("\x1b")) return undefined;
 	const plain = [...data].every((char) => {
 		const code = char.codePointAt(0) ?? 0;
@@ -160,14 +210,13 @@ export function printable(data: string): string | undefined {
 /** Whether `data` is the binding's key; a release never matches, since the press already acted. */
 export function matches(env: Env, binding: Binding, data: string): boolean {
 	if (isKeyRelease(data)) return false;
-	const key = binding.key;
-	if (isLiteral(key)) {
+	return [binding.key, ...(binding.also ?? [])].some((key) => {
+		if (!isLiteral(key)) return env.keys.matches(data, key);
 		if (key === "any") return true;
 		if (key === "printable") return printable(data) !== undefined;
 		if (key === "space") return data === " ";
 		return matchesKey(data, key);
-	}
-	return env.keys.matches(data, key);
+	});
 }
 
 /** What the hint line calls the key: a literal by its own name, an action by the user's key for it. */
@@ -180,8 +229,12 @@ export function keyName(env: Env, key: Key): string {
  * then scope, then back — the order of the requirements' mock-ups.
  */
 export function labelled(model: Model, env: Env): readonly { name: string; text: string }[] {
-	const rank = (binding: Binding): number =>
-		binding.key === "printable" ? 0 : binding.key === "tab" ? 8 : binding.key === "tui.select.cancel" ? 9 : 5;
+	// The order of the requirements' mock-ups: the page's own keys, moving, entering, searching, scope, back, quit.
+	const rank = (binding: Binding): number => {
+		const order: readonly Key[] = ["enter", "l", "k", "g", "shift+g", "/", "tab", "h", "q"];
+		const at = order.indexOf(binding.key);
+		return at === -1 ? 0.5 : at;
+	};
 	return activeBindings(model)
 		.filter((binding) => binding.label !== undefined && binding.when(model))
 		.sort((a, b) => rank(a) - rank(b))
@@ -210,7 +263,8 @@ export function clamp(model: Model): Model {
 	return next === current ? model : { ...model, cursors: { ...model.cursors, [key]: next } };
 }
 
-function move(model: Model, delta: number): Model {
+/** The model with its page's cursor moved by `delta` rows, stopped at either end of the list. */
+export function move(model: Model, delta: number): Model {
 	const key = cursorKey(model.page);
 	const current = model.cursors[key] ?? 0;
 	const next = Math.max(0, Math.min(rowCount(model) - 1, current + delta));
@@ -243,34 +297,52 @@ export function flipScope(model: Model): Model {
 }
 
 /** The keys that work on every page: moving through the list, typing to search, scope and back. */
+/** Whether the page's list is one a search narrows. */
+export const searchable = (model: Model): boolean => model.page.kind === "home" || model.page.kind === "settings";
+
+/** The keys that work on every page: moving through the list, searching, scope, back and quit. */
 export const GLOBAL: readonly Binding[] = [
-	{ key: "tui.select.up", when: () => true, run: (model) => ({ model: move(model, -1), tasks: [] }) },
-	{ key: "tui.select.down", when: () => true, run: (model) => ({ model: move(model, 1), tasks: [] }) },
 	{
-		key: "tui.select.pageUp",
+		key: "k",
+		label: msgPanel.move,
+		also: ["tui.select.up"],
+		when: () => true,
+		run: (model) => ({ model: move(model, -1), tasks: [] }),
+	},
+	{ key: "j", also: ["tui.select.down"], when: () => true, run: (model) => ({ model: move(model, 1), tasks: [] }) },
+	// `g` waits for the next key: another `g` goes to the top, anything else is handled as itself.
+	{
+		key: "g",
+		when: (model) => model.chord === undefined,
+		run: (model) => ({ model: { ...model, chord: "g" }, tasks: [] }),
+	},
+	{
+		key: "g",
+		when: (model) => model.chord === "g",
+		run: (model) => ({ model: withCursor(model, 0), tasks: [] }),
+	},
+	{
+		key: "shift+g",
+		when: () => true,
+		run: (model) => ({ model: withCursor(model, Math.max(0, rowCount(model) - 1)), tasks: [] }),
+	},
+	{
+		key: "ctrl+u",
+		also: ["tui.select.pageUp"],
 		when: () => true,
 		run: (model) => ({ model: move(model, -bodyHeight(model)), tasks: [] }),
 	},
 	{
-		key: "tui.select.pageDown",
+		key: "ctrl+d",
+		also: ["tui.select.pageDown"],
 		when: () => true,
 		run: (model) => ({ model: move(model, bodyHeight(model)), tasks: [] }),
 	},
 	{
-		key: "printable",
-		label: msgPanel.typeToSearch,
-		when: () => true,
-		run: (model, _env, data) => {
-			// A new search restarts the list, so the cursor goes back to its top.
-			const typed = printable(data) ?? "";
-			const cursors = { ...model.cursors, [cursorKey(model.page)]: 0 };
-			return { model: { ...model, search: model.search + typed, cursors }, tasks: [] };
-		},
-	},
-	{
-		key: "backspace",
-		when: (model) => model.search !== "",
-		run: (model) => ({ model: { ...model, search: model.search.slice(0, -1) }, tasks: [] }),
+		key: "/",
+		label: msgPanel.searchKey,
+		when: (model) => model.mode === undefined && searchable(model),
+		run: (model) => ({ model: { ...model, mode: { kind: "search" } }, tasks: [] }),
 	},
 	{ key: "tab", label: msgPanel.scopeKey, when: () => true, run: (model) => ({ model: flipScope(model), tasks: [] }) },
 	{
@@ -279,7 +351,8 @@ export const GLOBAL: readonly Binding[] = [
 		when: (model) => model.mode === undefined && reloadCount(model) > 0,
 		run: (model) => ({ model: confirmReload(model), tasks: [] }),
 	},
-	{ key: "tui.select.cancel", label: msgPanel.back, when: () => true, run: (model) => back(model) },
+	{ key: "h", label: msgPanel.back, also: ["tui.select.cancel"], when: () => true, run: (model) => back(model) },
+	{ key: "q", label: msgPanel.quit, when: () => true, run: (model) => ({ model, tasks: [(port) => port.close()] }) },
 ];
 
 /** The reload confirmation: the consequences first, and a running agent turns "now" into "after this run" (B19). */

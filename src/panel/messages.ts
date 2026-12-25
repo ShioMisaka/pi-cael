@@ -70,6 +70,7 @@ export const msgPanel = {
 	),
 	welcome: localized("Welcome", "欢迎"),
 	error: localized("error", "出错"),
+	locked: localized("unavailable", "不可用"),
 	resetEntryHere: (title: string): Localized =>
 		localized(`Reset ${title} in this scope`, `在当前作用域恢复 ${title} 的默认值`),
 	files: localized("Files", "文件"),
@@ -87,7 +88,10 @@ export const msgPanel = {
 	tooNarrow: localized("Cael needs at least 40 columns", "Cael 需要至少 40 列"),
 
 	// Binding labels: the hint line is these, each behind its key.
-	typeToSearch: localized("type to search", "输入以搜索"),
+	move: localized("move", "移动"),
+	searchDone: localized("search done", "搜索完成"),
+	searchKey: localized("search", "搜索"),
+	quit: localized("quit", "退出"),
 	back: localized("back", "返回"),
 	open: localized("open", "打开"),
 	toggle: localized("toggle", "开关"),
@@ -100,7 +104,7 @@ export const msgPanel = {
 	yes: localized("yes", "确认"),
 	cancel: localized("cancel", "取消"),
 	resetAll: localized("reset all", "全部恢复"),
-	resetHere: localized("reset here", "在当前作用域恢复"),
+	resetHere: localized("reset", "恢复"),
 	reload: localized("reload", "重载"),
 	settingBusy: (label: string): Localized => localized(`${label} …`, `${label} …`),
 	saved: (label: string, value: string): Localized =>
@@ -170,8 +174,8 @@ export const msgPanel = {
 	userOnlyRow: localized("This setting lives in the user file only.", "这项设置只存在于用户文件。"),
 	actionsHere: localized("The entry's own actions.", "这个条目自己的操作。"),
 	legacyValue: localized("That value comes from a legacy key.", "那个值来自旧键。"),
-	typeHint: localized("Type; Backspace erases", "输入；退格删除"),
-	enterSave: localized("Enter saves, Left and Right step, Esc cancels", "回车保存，左右步进，Esc 取消"),
+	typeHint: localized("Type; Backspace erases; Enter saves, Esc cancels", "输入；退格删除；回车保存，Esc 取消"),
+	enterSave: localized("Enter saves, h and l step, Esc cancels", "回车保存，h/l 步进，Esc 取消"),
 
 	// Migration, the about and welcome pages, and the startup notices (B13, B18, section 9).
 	migrating: (count: number): Localized => localized(`Migrating ${count} settings …`, `正在迁移 ${count} 项设置 …`),
@@ -224,8 +228,8 @@ export const msgPanel = {
 		"它带来这些组件，都可以在本面板里用空格开关：",
 	),
 	welcomeHow: localized(
-		"Type to search, Enter opens an entry, Space switches it, Tab changes the scope, Esc goes back.",
-		"输入即搜索，回车进入条目，空格开关，Tab 切换作用域，Esc 返回。",
+		"j and k move, l opens an entry, Enter switches it, / searches, Tab changes the scope, h goes back and q closes.",
+		"j/k 移动，l 进入条目，回车开关，/ 搜索，Tab 切换作用域，h 返回，q 关闭。",
 	),
 	welcomeOnce: localized("This page shows once.", "此页只显示一次。"),
 

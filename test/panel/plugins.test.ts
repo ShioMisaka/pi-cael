@@ -44,12 +44,8 @@ const lines = (model: Model): string[] =>
 const describe = (model: Model): string[] =>
 	(pageModule("settings")?.describe(model, frame(80)) ?? []).map((line) => line.en ?? "");
 const row = (model: Model, id: string) => model.data.entries.find((entry) => entry.id === id);
-/** The cursor on the status bar's action row, `right` steps along its actions, then Enter. */
-const onAction = (model: Model, index: number): Model => {
-	let current = down(model, 4);
-	for (let i = 0; i < index; i += 1) current = press(current, "\x1b[C", env()).model;
-	return current;
-};
+/** The cursor on the status bar's `index`-th action; each action is a row after its four settings. */
+const onAction = (model: Model, index: number): Model => down(model, 4 + index);
 
 test("plugins: the home lists a catalog plugin as not installed, an installed one under either address, and a silent one as not loaded", () => {
 	const model = start({ overrides: { statusBar: { legacySource: LEGACY } } });
@@ -68,7 +64,9 @@ test("plugins: the home lists a catalog plugin as not installed, an installed on
 	// Enter on the not-installed row spells the install; on the installed one it opens the page.
 	const future = press(down(start(), 6), "\r", env());
 	assert.deepEqual(lines(future.model), [`Install ${FUTURE.split("/").at(-1)}?`, `pi install ${FUTURE}`]);
-	assert.equal(press(down(model, 4), "\r", env()).model.page.kind, "settings");
+	// `l` is the way in; Enter switches.
+	assert.equal(press(down(model, 4), "l", env()).model.page.kind, "settings");
+	assert.deepEqual(press(down(model, 4), "\r", env()).tasks.length, 1);
 });
 
 test("plugins: a plugin on another protocol version is read-only and says who to upgrade", () => {
