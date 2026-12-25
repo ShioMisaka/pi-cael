@@ -4,6 +4,7 @@
 // test/boundaries.test.ts holds. Everything here is what an open panel needs and a session without one does not.
 
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type { Component, OverlayHandle, OverlayUnfocusOptions, TUI } from "@earendil-works/pi-tui";
 import {
 	type ActionDoneMessage,
 	busOf,
@@ -28,6 +29,11 @@ import type { OpResult, PiBinary, PluginOp } from "./ops.ts";
 import { panelEntry } from "./pages/about.ts";
 import { windowOverlay } from "./ui/box.ts";
 import { painterOf } from "./ui/paint.ts";
+
+// The lazy UI does not load the facade, so it must load the page and mode registrations itself.
+import "./pages/home.ts";
+import "./pages/modes.ts";
+import "./pages/settings.ts";
 
 /** What the feature keeps across openings and hands each one: the welcome marker, the pi binary and the plugin operations. */
 export interface PanelSession {
@@ -104,9 +110,22 @@ export const show: Show = async (pi, ctx, args, deps, busy, session, round) => {
 	};
 	let component: PanelComponent | undefined;
 	let done: ((value: undefined) => void) | undefined;
+	// Both pi TUI implementations expose this getter, but the extension-facing TUI interface omits it.
+	let tui: (TUI & { getFocusedComponent?(): Component | null }) | undefined;
+	let handle: OverlayHandle | undefined;
+	let returnFocus: OverlayUnfocusOptions | undefined;
 	const close = (): void => {
+		const finish = done;
+		if (finish === undefined) return;
+		done = undefined;
+		// pi would otherwise restore the editor from when the overlay opened, which may no longer be mounted.
+		if (returnFocus !== undefined && handle?.isFocused()) handle.unfocus(returnFocus);
+		handle = undefined;
 		component?.dispose();
-		done?.(undefined);
+		finish(undefined);
+	};
+	const patch: Port["patch"] = (fn) => {
+		if (done !== undefined) component?.patch(fn);
 	};
 	const bus = busOf(pi);
 	const port: Port = {
@@ -114,11 +133,24 @@ export const show: Show = async (pi, ctx, args, deps, busy, session, round) => {
 		clear: (scope, namespace, keys) => store.clear(scope, namespace, keys),
 		action: (target, action, actionArgs) => requestAction(bus, target, action, actionArgs, deps),
 		notify: (level, text) => notify(ctx, level, text),
-		hint: (kind, text) => component?.patch((m) => ({ ...m, hint: { kind, text } })),
-		patch: (fn) => component?.patch(fn),
+		hint: (kind, text) => patch((m) => ({ ...m, hint: { kind, text } })),
+		patch,
 		refresh: async () => {
-			const next = await run();
-			component?.patch((m) => refreshed(m, next));
+			const wasFocused = handle?.isFocused();
+			const collecting = run();
+			// Collect broadcasts apply synchronously, before waiting for replies. pi focuses the new editor
+			// when a feature swaps it, so reclaim input before the reply window (or the next keystroke).
+			if (wasFocused && handle !== undefined && !handle.isFocused()) {
+				const target = tui?.getFocusedComponent?.();
+				// Without a way back to the new editor, close while it still has focus.
+				if (target === undefined || target === null) close();
+				else {
+					returnFocus = { target };
+					handle.focus();
+				}
+			}
+			const next = await collecting;
+			patch((m) => refreshed(m, next));
 		},
 		reload: async () => {
 			close();
@@ -143,16 +175,25 @@ export const show: Show = async (pi, ctx, args, deps, busy, session, round) => {
 	// then on: it follows a terminal that gets narrower, because pi-tui clamps it, and not one that gets
 	// wider. The height is simply however many lines the component renders.
 	let columns = 0;
-	const overlay = { overlay: true, overlayOptions: () => windowOverlay(columns) } as const;
+	const overlay = {
+		overlay: true,
+		overlayOptions: () => windowOverlay(columns),
+		onHandle: (opened: OverlayHandle) => {
+			handle = opened;
+		},
+	} as const;
 	try {
-		await ctx.ui.custom<undefined>((tui, theme, keybindings, finish) => {
+		await ctx.ui.custom<undefined>((ui, theme, keybindings, finish) => {
 			done = finish;
-			columns = tui.terminal.columns;
+			tui = ui;
+			columns = ui.terminal.columns;
 			const env: Env = { lang: model.lang, keys: keyNamesOf(keybindings) };
-			component = panelComponent(model, { tui, theme: painterOf(theme), done: close }, env, port, deps.timers);
+			component = panelComponent(model, { tui: ui, theme: painterOf(theme), done: close }, env, port, deps.timers);
 			return component;
 		}, overlay);
 	} finally {
+		done = undefined;
+		handle = undefined;
 		if (component?.model.page.kind !== "welcome") session.welcomeSeen = true;
 		component?.dispose();
 	}

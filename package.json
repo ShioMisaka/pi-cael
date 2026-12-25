@@ -1,6 +1,6 @@
 {
   "name": "pi-cael",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Prompt enhance, compact tool rows and attention alerts for pi, each a separately switchable entry, plus the /cael settings panel",
   "type": "module",
   "license": "MIT",

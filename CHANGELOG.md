@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `/cael` keeps keyboard focus when a live settings change replaces pi's editor, including switching Prompt enhance off or back on. Closing the panel returns input to the current editor.
+- Component and plugin settings pages show their rows and editing controls on the first opening, including when opened directly with `/cael <id>`.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
