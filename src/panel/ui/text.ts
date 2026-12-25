@@ -20,8 +20,8 @@ export const inset = (text: string, width: number): string => fit(`  ${fit(text,
 /** The full layout starts at 74 columns: a wide terminal's window is 76, with room to spare. Below it columns are dropped, and below {@link MIN_WIDTH} nothing fits. */
 export const FULL_LAYOUT_WIDTH = 74;
 
-/** Below this many columns nothing fits. A 40-column terminal leaves exactly this many between the window's borders. */
-export const MIN_WIDTH = 38;
+/** Below this many columns nothing fits. A 40-column terminal leaves exactly this many inside the window's borders and padding. */
+export const MIN_WIDTH = 36;
 
 /** Whether the frame is too narrow for the full layout and shows the compact one instead. */
 export const compact = (frame: Pick<Frame, "width">): boolean => frame.width < FULL_LAYOUT_WIDTH;

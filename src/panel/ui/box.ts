@@ -4,8 +4,11 @@ import { sliceByColumn, visibleWidth } from "@earendil-works/pi-tui";
 import type { Span } from "./paint.ts";
 import { fit } from "./text.ts";
 
-/** The window's width on a terminal wide enough for it; a narrower terminal gets a window as wide as itself. */
-export const WINDOW_WIDTH = 78;
+/**
+ * The window's width on a terminal wide enough for it; a narrower terminal gets a window as wide as itself.
+ * It is the 76 columns the full layout needs plus the two borders and the two blank columns inside them.
+ */
+export const WINDOW_WIDTH = 80;
 
 /** The rows pi leaves free above and below the window, so that it never touches the terminal's edges. */
 export const WINDOW_MARGIN = 1;
@@ -24,14 +27,19 @@ export function windowOverlay(columns: number): OverlayOptions {
 
 const BORDER: ThemeColor = "border";
 
+/** The blank column between each side border and the content, so that nothing stands against the wall. */
+export const PAD = 1;
+
 /**
- * A line of the window between its side borders. Every view pads its lines to the frame's width, so a
- * line that comes up short is padded here and never cut.
+ * A line of the window between its side borders, a blank column away from each. Every view pads its
+ * lines to the frame's width, so a line that comes up short is padded here and never cut.
  */
 export function walled(line: readonly Span[], width: number): readonly Span[] {
 	const room = width - visibleWidth(line.map((span) => span.text).join(""));
 	const pad: readonly Span[] = room > 0 ? [{ text: " ".repeat(room) }] : [];
-	return [{ text: "│", fg: BORDER }, ...line, ...pad, { text: "│", fg: BORDER }];
+	const wall = { text: "│", fg: BORDER };
+	const gap = { text: " ".repeat(PAD) };
+	return [wall, gap, ...line, ...pad, gap, wall];
 }
 
 /**

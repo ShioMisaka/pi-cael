@@ -46,9 +46,9 @@ const press = (component: PanelComponent, data: string): void => component.handl
 test("component: render follows the terminal's width and height on every frame, inside the window's borders and margins", () => {
 	const place = host(24);
 	const component = panelComponent(start(), place, env(), port, new ManualTimers());
-	// 24 rows leave 22 for the window; the home page needs 16, so the window is only that tall.
+	// 24 rows leave 22 for the window; the home page needs 18, so the window is only that tall.
 	const tall = component.render(80);
-	assert.equal(tall.length, 16);
+	assert.equal(tall.length, 18);
 	for (const line of tall) assert.equal(visibleWidth(stripTerminalSequences(line)), 80);
 	assert.equal(component.model.height, 22);
 	// On 12 rows the window may take 10: the list gives up its rows and every line shrinks with the terminal.
@@ -59,7 +59,7 @@ test("component: render follows the terminal's width and height on every frame, 
 	assert.equal(component.model.height, 10);
 	// And back: the list is whole again on the next frame, without any event of its own.
 	place.tui.terminal.rows = 40;
-	assert.equal(component.render(80).length, 16);
+	assert.equal(component.render(80).length, 18);
 	assert.equal(component.model.height, 38);
 });
 
@@ -99,7 +99,7 @@ test("component: the cursor row is painted with the accent once the transition h
 	const line = component.render(80).find((text) => text.includes("Prompt enhance")) ?? "";
 	// The cursor row is painted (its marker carries the accent) and the paint strips back to the row between its walls.
 	assert.notEqual(line, stripTerminalSequences(line));
-	assert.match(stripTerminalSequences(line), /^│ {2}● Prompt enhance\s+enhance\s+on\s+›│$/);
+	assert.match(stripTerminalSequences(line), /^│ {3}● Prompt enhance\s+enhance\s+on\s+› │$/);
 });
 
 test("component: tasks run against the port and a close task ends the overlay", () => {

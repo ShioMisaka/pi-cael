@@ -208,11 +208,11 @@ export function invalidPath(data: Data, scope: Scope): string | undefined {
 	return file.status === "invalid" ? data.paths[scope] : undefined;
 }
 
-/** Lines the frame keeps around the page body: two borders, the rule, the description and the hint, plus a legend and a footer where they exist. */
+/** Lines the frame keeps around the page body: two borders, two blank lines, the rule, the description and the hint, plus a legend and a footer where they exist. */
 export function chromeHeight(model: Model): number {
 	const legend = model.page.kind === "settings" || reloadCount(model) > 0 ? 1 : 0;
 	const footer = model.page.kind === "settings" ? 1 : 0;
-	return 6 + legend + footer;
+	return 8 + legend + footer;
 }
 
 /**

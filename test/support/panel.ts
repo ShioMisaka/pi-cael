@@ -336,7 +336,8 @@ export const texts = (lines: readonly (readonly Span[])[]): string[] => lines.ma
 export const inner = (line: readonly Span[]): string => {
 	const text = plain(line);
 	const walled = text.startsWith("│") && text.endsWith("│");
-	return (walled ? text.slice(1, -1) : text).trimEnd();
+	// The walls and the blank column inside each.
+	return (walled ? text.slice(2, -2) : text).trimEnd();
 };
 export const inners = (lines: readonly (readonly Span[])[]): string[] => lines.map(inner);
 export const start = (options?: SampleOptions, args = "", welcomeShown = true): Model =>

@@ -5,7 +5,7 @@ import { msgPanel } from "./messages.ts";
 import { type Model, pageEntry, reloadCount } from "./model.ts";
 import { versionLabel } from "./pages/home-view.ts";
 import { modesView } from "./pages/modes.ts";
-import { bottomBar, centred, titleBar, walled } from "./ui/box.ts";
+import { bottomBar, centred, PAD, titleBar, walled } from "./ui/box.ts";
 import type { Frame, Span } from "./ui/paint.ts";
 import { inset, MIN_WIDTH, rule, wrap } from "./ui/text.ts";
 
@@ -14,8 +14,8 @@ const text = (message: Localized, frame: Frame): string => pickText(message, fra
 /** Lines of description under the list: a fixed count, so that moving the cursor never changes the window's height. */
 const DESCRIPTION = 2;
 
-/** The smallest frame that is still a window: two borders, one row of list, the rule and the hint. */
-const MIN_HEIGHT = 5;
+/** The smallest frame that is still a window: two borders, two blank lines, one row of list, the rule and the hint. */
+const MIN_HEIGHT = 7;
 
 /** What each part of the window takes inside the frame's height, borders included. */
 interface Layout {
@@ -37,7 +37,7 @@ function layout(model: Model, frame: Frame, popup: number): Layout {
 	const legend = model.page.kind === "settings" || reloadCount(model) > 0;
 	const footer = model.page.kind === "settings";
 	// Two borders, the rule and the hint are always there; below the smallest frame pi-tui cuts the rest.
-	const rest = 2 + 1 + 1 + (legend ? 1 : 0) + (footer ? 1 : 0) + (popup > 0 ? popup : DESCRIPTION);
+	const rest = 2 + 2 + 1 + 1 + (legend ? 1 : 0) + (footer ? 1 : 0) + (popup > 0 ? popup : DESCRIPTION);
 	const height = Math.max(frame.height, MIN_HEIGHT);
 	const rows = Math.max(1, Math.min(lineCount(model), height - rest));
 	let over = rest + rows - height;
@@ -73,10 +73,16 @@ export function view(model: Model, frame: Frame): readonly (readonly Span[])[] {
 		...(plan.footer ? [footer(model, frame)] : []),
 	];
 	const title = titleText(model, frame);
+	// A blank line under the title and one over the bottom border: the list and the hint do not touch the frame.
+	const blank = walled([], frame.width);
+	// The borders span the content and the blank column inside each wall.
+	const outer = frame.width + 2 * PAD;
 	return [
-		titleBar(title.left, title.right, frame.width),
+		titleBar(title.left, title.right, outer),
+		blank,
 		...middle.map((line) => walled(line, frame.width)),
-		bottomBar(frame.width),
+		blank,
+		bottomBar(outer),
 	];
 }
 
@@ -172,5 +178,5 @@ export function hintText(parts: readonly string[], width: number): string {
 /** Below the minimum width nothing fits: a three-line window whose one line asks for a wider terminal. */
 export function narrow(frame: Frame): readonly (readonly Span[])[] {
 	const line: Span[] = [{ text: centred(text(msgPanel.tooNarrow, frame), frame.width) }];
-	return [titleBar("/cael", "", frame.width), walled(line, frame.width), bottomBar(frame.width)];
+	return [titleBar("/cael", "", frame.width + 2 * PAD), walled(line, frame.width), bottomBar(frame.width + 2 * PAD)];
 }

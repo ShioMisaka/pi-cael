@@ -2,7 +2,7 @@ import type { Component } from "@earendil-works/pi-tui";
 import type { Timers } from "../core/index.ts";
 import type { Env, Result } from "./keys.ts";
 import type { Model, Port } from "./model.ts";
-import { WINDOW_MARGIN } from "./ui/box.ts";
+import { PAD, WINDOW_MARGIN } from "./ui/box.ts";
 import { accentOf, type Frame, type Painter, paint } from "./ui/paint.ts";
 import { update } from "./update.ts";
 import { view } from "./view.ts";
@@ -58,8 +58,8 @@ export function panelComponent(initial: Model, host: PanelHost, env: Env, port: 
 	// The window leaves a row free above and below itself, and pi-tui cuts whatever goes past that.
 	const heightOf = (): number => Math.max(1, host.tui.terminal.rows - 2 * WINDOW_MARGIN);
 	const frameOf = (width: number): Frame => ({
-		// pi-tui hands over the overlay's whole width; the two side borders are not the page's to use.
-		width: Math.max(1, width - 2),
+		// pi-tui hands over the overlay's whole width; the two side borders and the blank column inside each are not the page's to use.
+		width: Math.max(1, width - 2 - 2 * PAD),
 		height: heightOf(),
 		lang: env.lang,
 		theme: host.theme,
