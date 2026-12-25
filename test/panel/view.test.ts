@@ -2,34 +2,60 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { localized } from "../../src/core/index.ts";
-import { accentOf, hintLine, reloadCount, view } from "../../src/panel/index.ts";
+import { accentOf, fit, hintLine, reloadCount, view } from "../../src/panel/index.ts";
 import { CAEL_VERSION } from "../../src/version.ts";
-import { frame, plain, press, start, texts, widths } from "../support/panel.ts";
+import { frame, inner, inners, plain, press, start, texts, widths } from "../support/panel.ts";
 
-test("view: home renders 80 columns in the full layout and 40 in the compact one, in English and Chinese, every line exactly the frame's width", () => {
+/** The content width of a wide terminal's window, where the full layout lives, and of a 40-column terminal's, where the compact one does. */
+const WIDE = 76;
+const NARROW = 38;
+
+test("view: home renders the full layout at 76 columns and the compact one at 38, in English and Chinese, every line two columns wider than the frame", () => {
 	for (const lang of ["en", "zh"] as const) {
-		for (const width of [40, 80]) {
-			const lines = view(
-				start(undefined, "", true).lang === lang ? start() : { ...start(), lang },
-				frame(width, { lang }),
-			);
-			assert.equal(lines.length, 24);
-			for (const line of lines) assert.equal(visibleWidth(plain(line)), width);
+		for (const width of [NARROW, WIDE]) {
+			const lines = view({ ...start(), lang }, frame(width, { lang }));
+			assert.equal(lines.length, 16);
+			for (const line of lines) assert.equal(visibleWidth(plain(line)), width + 2);
 		}
 	}
-	const en = texts(view(start(), frame(80)));
-	assert.match(en[0] ?? "", /^\/cael {10,}Search: ______$/);
-	assert.match(en[2] ?? "", /● Prompt enhance\s+enhance\s+on {10,}›$/);
-	assert.equal(en.at(-1)?.trimEnd(), "type to search · enter open · space toggle · tab scope · esc back");
-	const zh = texts(view({ ...start(), lang: "zh" }, frame(80, { lang: "zh" })));
-	assert.match(zh[2] ?? "", /● 提示词增强/);
-	assert.match(zh[1] ?? "", /组件/);
-	const compact = texts(view(start(), frame(40)));
-	assert.match(compact[2] ?? "", /^ {2}● Prompt enhance\s+on\s+›$/);
+	const wide = view(start(), frame(WIDE));
+	assert.match(texts(wide)[0] ?? "", /^┌─ \/cael ─+ Search: ______ ─┐$/);
+	assert.match(inner(wide[2] ?? []), /^ {2}● Prompt enhance\s+enhance\s+on {10,}›$/);
+	assert.equal(inners(wide).at(-2)?.trimStart(), "type to search · enter open · space toggle · tab scope · esc back");
+	const zh = view({ ...start(), lang: "zh" }, frame(WIDE, { lang: "zh" }));
+	assert.match(inner(zh[2] ?? []), /● 提示词增强/);
+	assert.equal(inner(zh[1] ?? []), "  组件");
+	const compact = view(start(), frame(NARROW));
+	assert.match(inner(compact[2] ?? []), /^ {2}● Prompt enhance\s+on ›$/);
+});
+
+test("view: the window is only as tall as its content, closed by a top border that carries the title and a bottom border", () => {
+	const lines = view(start(), frame(WIDE));
+	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
+	assert.equal(lines[0]?.[0]?.text, "┌─ ");
+	assert.equal(lines[0]?.[0]?.fg, "border");
+	assert.equal(lines[0]?.[1]?.text, "/cael");
+	assert.equal(lines[0]?.[1]?.bold, true);
+	assert.equal(lines[0]?.[1]?.fg, undefined);
+	assert.equal(lines.at(-1)?.[0]?.text, `└${"─".repeat(WIDE)}┘`);
+	assert.equal(lines.at(-1)?.[0]?.fg, "border");
+	// The list starts right under the border, and the rule, the two lines of description and the hint follow it.
+	assert.equal(inner(lines[1] ?? []), "  Components");
+	assert.equal(inner(lines[11] ?? []), "─".repeat(WIDE));
+	assert.match(inner(lines[14] ?? []), /^ {2}type to search/);
+});
+
+test("view: fit never makes a line a column too wide when a wide character straddles the cut", () => {
+	// Seventeen columns, then a two-column character: it does not fit in eighteen and is left out whole.
+	const cut = fit("  作用域: [用户] 项目", 18);
+	assert.equal(cut, "  作用域: [用户]  ");
+	assert.equal(visibleWidth(cut), 18);
+	assert.equal(fit("abc", 0), "");
+	assert.equal(fit("abc", 5, "right"), "  abc");
 });
 
 test("view: the home lists components, then plugins with their version, the not-installed and not-loaded states, and About last", () => {
-	const lines = texts(view(start(), frame(80))).map((line) => line.trimEnd());
+	const lines = inners(view(start(), frame(WIDE))).map((line) => line.trimEnd());
 	const at = (part: string): number => lines.findIndex((line) => line.includes(part));
 	assert.ok(at("Components") < at("Prompt enhance"));
 	assert.ok(at("Plugins") > at("Attention alerts"));
@@ -43,22 +69,28 @@ test("view: the home lists components, then plugins with their version, the not-
 	);
 });
 
-test("view: below 40 columns the panel asks for a wider terminal", () => {
-	const lines = texts(view(start(), frame(30, { height: 8 })));
-	assert.equal(lines.length, 8);
-	const nonBlank = lines.filter((line) => line.trim() !== "");
-	assert.deepEqual(nonBlank, ["Cael needs at least 40 columns"]);
-	assert.equal(lines[4], "Cael needs at least 40 columns");
+test("view: below 38 columns the window asks for a wider terminal, keeping the number in view", () => {
+	const centred = view(start(), frame(36, { height: 8 }));
+	assert.equal(centred.length, 3);
+	assert.deepEqual(widths(centred), [38, 38, 38]);
+	assert.equal(inner(centred[1] ?? []).trim(), "Cael needs at least 40 columns");
+	// The message is cut from both ends, so the width it asks for survives.
+	const cut = view(start(), frame(28, { height: 8 }));
+	assert.equal(cut.length, 3);
+	assert.deepEqual(widths(cut), [30, 30, 30]);
+	assert.match(inner(cut[1] ?? []).trim(), /^ael needs at least 40 column$/);
 });
 
-test("view: a list taller than the frame scrolls and keeps the cursor visible while the description and the hint stay", () => {
+test("view: a list taller than the window scrolls and keeps the cursor visible while the description and the hint stay", () => {
 	let model = start();
 	for (let i = 0; i < 8; i += 1) model = press(model, "\x1b[B").model;
-	const lines = texts(view(model, frame(80, { height: 12 })));
-	assert.equal(lines.length, 12);
-	assert.ok(lines.some((line) => /● About|About {10,}cael/.test(line)));
-	assert.match((lines.at(-1) ?? "").trimEnd(), /esc back$/);
-	assert.equal(lines.length, 12);
+	const lines = view(model, frame(WIDE, { height: 10 }));
+	assert.equal(lines.length, 10);
+	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
+	assert.ok(inners(lines).some((line) => /● About|About {10,}cael/.test(line)));
+	assert.match(inners(lines).at(-2) ?? "", /esc back$/);
+	// The list gives up its rows before the description does: four rows here, then the rule.
+	assert.equal(inners(lines)[5], "─".repeat(WIDE));
 });
 
 test("view: the accent follows the appearance and marks a pending reload", () => {
@@ -66,51 +98,63 @@ test("view: the accent follows the appearance and marks a pending reload", () =>
 	const options = { overrides: { enhance: { inUse: leaves, loaded: { ...leaves, enabled: true } } } };
 	assert.equal(reloadCount(start(options)), 1);
 	for (const appearance of ["dark", "light"] as const) {
-		const lines = view(start(options), frame(80, { appearance }));
-		const legend = lines.find((line) => plain(line).trimEnd() === "1 setting needs a reload");
-		assert.deepEqual(legend?.[0]?.fg, accentOf(appearance));
-		assert.equal(plain(legend ?? []).trimEnd(), "1 setting needs a reload");
+		const lines = view(start(options), frame(WIDE, { appearance }));
+		const legend = lines.find((line) => inner(line).trim() === "1 setting needs a reload");
+		// The line's first span is the wall; the text is the next one.
+		assert.deepEqual(legend?.[1]?.fg, accentOf(appearance));
+		assert.equal(inner(legend ?? []).trim(), "1 setting needs a reload");
 	}
 });
 
 test("view: an operation's hint replaces the key list and is painted by its outcome", () => {
 	const model = { ...start(), hint: { kind: "fail" as const, text: { en: "Could not write x", zh: "写不了 x" } } };
-	const [span] = hintLine(model, frame(80));
-	assert.equal(span?.text.trimEnd(), "Could not write x");
+	const [span] = hintLine(model, frame(WIDE));
+	assert.equal(span?.text.trim(), "Could not write x");
 	assert.equal(span?.fg, "error");
 	assert.deepEqual(
-		widths(view(model, frame(40))),
-		Array.from({ length: 24 }, () => 40),
+		widths(view(model, frame(NARROW))),
+		Array.from({ length: 16 }, () => NARROW + 2),
 	);
 });
 
-test("view: the settings page shows the entry's rows with value, source and default, and a title with the scope", () => {
-	const lines = texts(view(start({ user: { cael: { enhance: { thinking: "high" } } } }, "enhance"), frame(80)));
-	assert.match(lines[0] ?? "", /^\/cael › Prompt enhance {10,}Scope: \[User\] Project$/);
-	assert.match((lines[1] ?? "").trimEnd(), /^ {4}Enabled\s+on\s+default: on$/);
-	assert.match((lines[2] ?? "").trimEnd(), /^ {2}\* Thinking depth\s+high\s+user\s+default: low$/);
-	assert.match((lines.at(-1) ?? "").trimEnd(), /^Files: \/cael-sample\/user\/settings\.json$/);
-	assert.match((lines[5] ?? "").trimEnd(), /^ {2}\[Reset Prompt enhance in this scope\]$/);
+test("view: the settings page shows the entry's rows with value, source and default, the scope in its top border and the file above its bottom border", () => {
+	const lines = view(start({ user: { cael: { enhance: { thinking: "high" } } } }, "enhance"), frame(WIDE));
+	// The sample's table has four settings; the reset row makes a fifth.
+	assert.equal(lines.length, 13);
+	assert.match(texts(lines)[0] ?? "", /^┌─ \/cael › Prompt enhance ─+ Scope: \[User\] Project ─┐$/);
+	const shown = inners(lines);
+	assert.match(shown[1] ?? "", /^ {4}Enabled\s+on\s+default: on$/);
+	assert.match(shown[2] ?? "", /^ {2}\* Thinking depth\s+high\s+user\s+default: low$/);
+	assert.equal(shown[5], "  [Reset Prompt enhance in this scope]");
+	assert.equal(shown.at(-2)?.trimStart(), "Files: /cael-sample/user/settings.json");
+	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
 });
 
-test("view: the settings page renders 80 and 40 columns in both languages with aligned columns and a fixed description and hint", () => {
+test("view: the settings page renders 76 and 38 columns in both languages with aligned columns and a fixed description and hint", () => {
 	for (const lang of ["en", "zh"] as const) {
-		for (const width of [40, 80]) {
+		for (const width of [NARROW, WIDE]) {
 			for (const height of [24, 12]) {
 				const lines = view(
 					{ ...start({ user: { cael: { enhance: { thinking: "high" } } } }, "enhance"), lang },
 					frame(width, { height, lang }),
 				);
-				assert.equal(lines.length, height);
+				// The list is long enough to fill a short window; on a tall one the window is only as tall as its content.
+				assert.equal(lines.length, height === 24 ? 13 : height);
 				assert.deepEqual(
 					widths(lines),
-					Array.from({ length: height }, () => width),
+					Array.from({ length: lines.length }, () => width + 2),
 				);
-				const shown = texts(lines).map((line) => line.trimEnd());
-				assert.ok(shown.at(-1)?.startsWith(lang === "en" ? "Files: " : "文件: "));
-				assert.match(shown.at(-2) ?? "", /esc back$|返回$/);
-				// On a narrow terminal the line keeps the keys nearest the end, back above all.
-				assert.equal(shown.at(-2)?.trimEnd().split(" · ").at(-1), lang === "en" ? "esc back" : "esc 返回");
+				const shown = inners(lines);
+				// Above the bottom border: the file, then the hint, then the description.
+				assert.ok(
+					shown
+						.at(-2)
+						?.trimStart()
+						.startsWith(lang === "en" ? "Files: " : "文件: "),
+				);
+				assert.match(shown.at(-3) ?? "", /esc back$|返回$/);
+				// On a narrow window the line keeps the keys nearest the end, back above all.
+				assert.equal(shown.at(-3)?.trimEnd().split(" · ").at(-1), lang === "en" ? "esc back" : "esc 返回");
 				assert.ok(shown.some((line) => line.includes(lang === "en" ? "Thinking depth" : "思考深度")));
 			}
 		}
@@ -124,32 +168,53 @@ test("view: the plugin page shows its commands and its action row", () => {
 		{ id: "uninstall", label: localized("Uninstall", "卸载") },
 	];
 	const model = start({ overrides: { statusBar: { actions } } }, "statusBar");
-	const shown = texts(view(model, frame(80))).map((line) => line.trimEnd());
+	const shown = inners(view(model, frame(WIDE)));
 	assert.ok(shown.some((line) => line.includes("[Open card]  [Update]  [Uninstall]")));
 	const onActions = press(press(press(press(model, "\x1b[B").model, "\x1b[B").model, "\x1b[B").model, "\x1b[B").model;
-	const described = texts(view(onActions, frame(80))).map((line) => line.trimEnd());
-	assert.equal(described.at(-4), "Commands: cael:status-bar");
-	assert.match(described.at(-2) ?? "", /left choose · right choose · enter run/);
+	const described = inners(view(onActions, frame(WIDE)));
+	assert.equal(described.at(-5)?.trim(), "Commands: cael:status-bar");
+	assert.match(described.at(-3) ?? "", /left choose · right choose · enter run/);
 });
 
-test("view: a mode box on a short terminal never pushes the frame past the terminal's height", () => {
+test("view: an open popup takes the description's place and grows the window by what it adds", () => {
+	const page = start({ user: { cael: { enhance: { thinking: "high" } } } }, "enhance");
+	const before = view(page, frame(WIDE)).length;
+	// A choice list of four options stands in for two lines of description: the window grows by two.
+	const onDepth = press(press(page, "\x1b[B").model, "\r").model;
+	assert.equal(onDepth.mode?.kind, "choose");
+	const choosing = view(onDepth, frame(WIDE));
+	assert.equal(choosing.length, before + 2);
+	// The cursor starts on the value in use, which also carries the marker.
+	assert.ok(inners(choosing).includes("  › high *"));
+	assert.ok(inners(choosing).includes("    off"));
+	// The list above it does not move: the setting being edited is still the second row.
+	assert.match(inner(choosing[2] ?? []), /^ {2}\* Thinking depth\s+high/);
+	// A typed value takes exactly the description's two lines, so the window stays as it was.
+	const onModel = press(press(page, "\x1b[B").model, "\x1b[B").model;
+	const typed = press(onModel, "\r").model;
+	assert.equal(typed.mode?.kind, "str");
+	assert.equal(view(typed, frame(WIDE)).length, before);
+});
+
+test("view: a mode box on a short terminal never pushes the frame past the window's height", () => {
 	const leaves = { enabled: false, thinking: "low", model: "", systemPrompt: "" };
 	const pending = { overrides: { enhance: { inUse: leaves, loaded: { ...leaves, enabled: true } } } };
 	for (const page of ["", "enhance"]) {
 		const asked = press(start(pending, page), "\x0c");
 		assert.equal(asked.model.mode?.kind, "confirm");
 		for (const height of [6, 8, 10, 12]) {
-			const lines = view(asked.model, frame(80, { height }));
-			assert.equal(lines.length, height, `height ${height}`);
+			const lines = view(asked.model, frame(WIDE, { height }));
+			assert.ok(lines.length <= height, `height ${height}`);
 			assert.deepEqual(
 				widths(lines),
-				Array.from({ length: height }, () => 80),
+				Array.from({ length: lines.length }, () => WIDE + 2),
 			);
-			// The list keeps one row and the hint stays: the description and the legend go first.
-			assert.notEqual(plain(lines[1] ?? []).trim(), "");
-			const last = plain(lines.at(-1) ?? []).trimEnd();
-			const secondLast = plain(lines.at(-2) ?? []).trimEnd();
-			assert.match(page === "" ? last : secondLast, /enter yes/);
+			// The list keeps one row, the question keeps one line and the hint stays with its keys.
+			assert.notEqual(inner(lines[1] ?? []).trim(), "");
+			const shown = inners(lines);
+			assert.ok(shown.some((line) => line.includes("Reload pi now?")));
+			assert.match(shown.find((line) => /enter yes/.test(line)) ?? "", /enter yes/);
+			assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
 		}
 	}
 });

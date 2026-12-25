@@ -4,7 +4,8 @@ import type { Span } from "../../src/panel/index.ts";
 import { hintLine, homeRows, init, PANEL_TABLE, printable, update } from "../../src/panel/index.ts";
 import { env, fakeKeys, frame, plain, press, sampleData, start } from "../support/panel.ts";
 
-const hintText = (line: readonly Span[]): string => plain(line).trimEnd();
+/** The hint line's text, without its indent and trailing blanks. */
+const hintText = (line: readonly Span[]): string => plain(line).trim();
 
 const at = (model: ReturnType<typeof start>, width = 80, keys = fakeKeys()): string =>
 	hintText(hintLine(model, frame(width, { keys })));

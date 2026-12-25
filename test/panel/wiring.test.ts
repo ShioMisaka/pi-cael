@@ -43,13 +43,8 @@ test("wiring: /cael opens the overlay, applies file-sync and shows changed setti
 	assert.equal(current(rig)?.model.hint, undefined);
 	const options = rig.overlays[0]?.options as { overlay: boolean; overlayOptions: () => unknown };
 	assert.equal(options.overlay, true);
-	assert.deepEqual(options.overlayOptions(), {
-		anchor: "top-left",
-		row: 0,
-		col: 0,
-		width: "100%",
-		maxHeight: "100%",
-	});
+	// The window is centred with a row free above and below; on the rig's 100-column terminal it opens at its own width.
+	assert.deepEqual(options.overlayOptions(), { anchor: "top-center", width: 78, margin: 1, maxHeight: "100%" });
 	await close(rig);
 	rig.writeUser({ cael: { attention: { volume: 20 } } });
 	await open(rig);

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { type PanelComponent, type Port, painterOf, panelComponent } from "../../src/panel/index.ts";
 import { ManualTimers } from "../support/host.ts";
-import { env, frame, plain, start } from "../support/panel.ts";
+import { env, frame, start } from "../support/panel.ts";
 import { realTheme } from "../support/realTheme.ts";
 
 const renders: number[] = [];
@@ -43,17 +43,24 @@ const port: Port = {
 
 const press = (component: PanelComponent, data: string): void => component.handleInput?.(data);
 
-test("component: render follows the terminal's width and height on every frame", () => {
+test("component: render follows the terminal's width and height on every frame, inside the window's borders and margins", () => {
 	const place = host(24);
 	const component = panelComponent(start(), place, env(), port, new ManualTimers());
+	// 24 rows leave 22 for the window; the home page needs 16, so the window is only that tall.
 	const tall = component.render(80);
-	assert.equal(tall.length, 24);
-	for (const line of tall) assert.equal(stripTerminalSequences(line).length, 80);
+	assert.equal(tall.length, 16);
+	for (const line of tall) assert.equal(visibleWidth(stripTerminalSequences(line)), 80);
+	assert.equal(component.model.height, 22);
+	// On 12 rows the window may take 10: the list gives up its rows and every line shrinks with the terminal.
 	place.tui.terminal.rows = 12;
 	const short = component.render(40);
-	assert.equal(short.length, 12);
-	for (const line of short) assert.equal(plain([{ text: stripTerminalSequences(line) }]).length, 40);
-	assert.equal(component.model.height, 12);
+	assert.equal(short.length, 10);
+	for (const line of short) assert.equal(visibleWidth(stripTerminalSequences(line)), 40);
+	assert.equal(component.model.height, 10);
+	// And back: the list is whole again on the next frame, without any event of its own.
+	place.tui.terminal.rows = 40;
+	assert.equal(component.render(80).length, 16);
+	assert.equal(component.model.height, 38);
 });
 
 test("component: a cursor move starts a three-frame glow ramp and dispose clears its timer", () => {
@@ -90,9 +97,9 @@ test("component: the cursor row is painted with the accent once the transition h
 		new ManualTimers(),
 	);
 	const line = component.render(80).find((text) => text.includes("Prompt enhance")) ?? "";
-	// The cursor row is painted (its marker carries the accent) and the paint strips back to the plain row.
+	// The cursor row is painted (its marker carries the accent) and the paint strips back to the row between its walls.
 	assert.notEqual(line, stripTerminalSequences(line));
-	assert.match(stripTerminalSequences(line), /^ {2}● Prompt enhance\s+enhance\s+on\s+›$/);
+	assert.match(stripTerminalSequences(line), /^│ {2}● Prompt enhance\s+enhance\s+on\s+›│$/);
 });
 
 test("component: tasks run against the port and a close task ends the overlay", () => {

@@ -2,6 +2,7 @@ import type { Component } from "@earendil-works/pi-tui";
 import type { Timers } from "../core/index.ts";
 import type { Env, Result } from "./keys.ts";
 import type { Model, Port } from "./model.ts";
+import { WINDOW_MARGIN } from "./ui/box.ts";
 import { accentOf, type Frame, type Painter, paint } from "./ui/paint.ts";
 import { update } from "./update.ts";
 import { view } from "./view.ts";
@@ -54,9 +55,12 @@ export function panelComponent(initial: Model, host: PanelHost, env: Env, port: 
 		stopRamp();
 		frameAt(1, () => frameAt(2, () => frameAt(3, idle)));
 	};
+	// The window leaves a row free above and below itself, and pi-tui cuts whatever goes past that.
+	const heightOf = (): number => Math.max(1, host.tui.terminal.rows - 2 * WINDOW_MARGIN);
 	const frameOf = (width: number): Frame => ({
-		width,
-		height: host.tui.terminal.rows,
+		// pi-tui hands over the overlay's whole width; the two side borders are not the page's to use.
+		width: Math.max(1, width - 2),
+		height: heightOf(),
 		lang: env.lang,
 		theme: host.theme,
 		accent: accentOf(host.theme.appearance),
@@ -70,7 +74,7 @@ export function panelComponent(initial: Model, host: PanelHost, env: Env, port: 
 		// pi calls render for every frame with the current width; the height is read here too, so a resize is
 		// followed by the very next frame without any event of its own (B11).
 		render: (width) => {
-			const rows = host.tui.terminal.rows;
+			const rows = heightOf();
 			if (rows !== model.height) model = { ...model, height: rows };
 			const frame = frameOf(width);
 			return view(model, frame).map((line) => paint(host.theme, line));

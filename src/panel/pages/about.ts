@@ -11,10 +11,11 @@ import { CATALOG, STATUS_BAR_SOURCE } from "../catalog.ts";
 import { type Binding, cursorOf, type Result, registerPage, withCursor } from "../keys.ts";
 import { MANIFEST } from "../manifest.ts";
 import { msgPanel } from "../messages.ts";
-import { bodyHeight, type Entry, type Model, type Port, type Task } from "../model.ts";
+import type { Entry, Model, Port, Task } from "../model.ts";
 import { PANEL_TABLE } from "../settings.ts";
 import { type Frame, type Span, spans } from "../ui/paint.ts";
 import { fit } from "../ui/text.ts";
+import { windowStart } from "./home.ts";
 
 const CAEL_SOURCE = "git:github.com/ShioMisaka/pi-cael";
 
@@ -82,22 +83,20 @@ export function aboutRows(model: Model): readonly AboutRow[] {
 
 const rowAt = (model: Model): AboutRow | undefined => aboutRows(model)[cursorOf(model)];
 
-export function aboutView(model: Model, frame: Frame): readonly (readonly Span[])[] {
+/** The facts and the two commands in a window of `rows` lines that keeps the cursor's row in sight; no blank line is added past the last row. */
+export function aboutView(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[] {
 	const cursor = cursorOf(model);
-	const body = bodyHeight(model, frame.height);
-	const blank = " ".repeat(frame.width);
-	const lines = aboutRows(model)
-		.slice(0, body)
-		.map((row, at): readonly Span[] => {
-			if (row.kind === "text") return [{ text: fit(pickText(row.text, frame.lang), frame.width), fg: "muted" }];
-			const value = fit(row.value, Math.max(0, frame.width - 24));
-			const line = fit(`  ${fit(pickText(row.label, frame.lang), 22)}${value}`, frame.width);
-			return spans(line, [{ col: 24, len: value.trimEnd().length, fg: row.language ? frame.accent : undefined }], {
-				bg: at === cursor ? "selectedBg" : undefined,
-			});
+	const list = aboutRows(model);
+	const start = windowStart(cursor, list.length, rows);
+	return list.slice(start, start + rows).map((row, at): readonly Span[] => {
+		// The commands start where the facts do; in the window's borders a line at the wall stands out.
+		if (row.kind === "text") return [{ text: fit(`  ${pickText(row.text, frame.lang)}`, frame.width), fg: "muted" }];
+		const value = fit(row.value, Math.max(0, frame.width - 24));
+		const line = fit(`  ${fit(pickText(row.label, frame.lang), 22)}${value}`, frame.width);
+		return spans(line, [{ col: 24, len: value.trimEnd().length, fg: row.language ? frame.accent : undefined }], {
+			bg: start + at === cursor ? "selectedBg" : undefined,
 		});
-	while (lines.length < body) lines.push([{ text: blank }]);
-	return lines;
+	});
 }
 
 export function describe(model: Model): readonly Localized[] {
@@ -127,6 +126,7 @@ export const ABOUT: readonly Binding[] = [
 registerPage("about", {
 	bindings: ABOUT,
 	rows: (model) => aboutRows(model).filter((row) => row.kind === "fact").length,
+	lines: (model) => aboutRows(model).length,
 	view: aboutView,
 	describe,
 });
@@ -153,13 +153,11 @@ export function welcomeRows(model: Model): readonly Localized[] {
 	];
 }
 
-export function welcomeView(model: Model, frame: Frame): readonly (readonly Span[])[] {
-	const body = bodyHeight(model, frame.height);
-	const lines: (readonly Span[])[] = welcomeRows(model)
-		.slice(0, body)
+/** The welcome's lines, as many as the window has room for; no blank line is added past the last one. */
+export function welcomeView(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[] {
+	return welcomeRows(model)
+		.slice(0, rows)
 		.map((message) => [{ text: fit(`  ${pickText(message, frame.lang)}`, frame.width) }]);
-	while (lines.length < body) lines.push([{ text: " ".repeat(frame.width) }]);
-	return lines;
 }
 
 /** Any key leaves the welcome for the page it covers and marks it as seen, once (B18). */
@@ -183,6 +181,7 @@ export const WELCOME: readonly Binding[] = [{ key: "any", label: msgPanel.anyKey
 registerPage("welcome", {
 	bindings: WELCOME,
 	rows: () => 0,
+	lines: (model) => welcomeRows(model).length,
 	view: welcomeView,
 	describe: () => [msgPanel.welcomeOnce],
 });

@@ -128,7 +128,7 @@ export interface Model {
 	readonly pending: ReadonlySet<string>;
 	/** Frame of the cursor transition; the adapter advances it and the view only reads it. */
 	readonly glow: 0 | 1 | 2 | 3;
-	/** The terminal's rows; the adapter keeps it current and the scroll window is computed from it. */
+	/** The most lines the window may take, borders included; the adapter keeps it current and the scroll window is computed from it. */
 	readonly height: number;
 	/** A plugin operation is running: every key but Esc waits, and Esc cancels it. */
 	readonly working: boolean;
@@ -208,13 +208,16 @@ export function invalidPath(data: Data, scope: Scope): string | undefined {
 	return file.status === "invalid" ? data.paths[scope] : undefined;
 }
 
-/** Lines the frame keeps around the page body: title, rule, description and hint, plus a legend and a footer where they exist. */
+/** Lines the frame keeps around the page body: two borders, the rule, the description and the hint, plus a legend and a footer where they exist. */
 export function chromeHeight(model: Model): number {
 	const legend = model.page.kind === "settings" || reloadCount(model) > 0 ? 1 : 0;
 	const footer = model.page.kind === "settings" ? 1 : 0;
-	return 5 + legend + footer;
+	return 6 + legend + footer;
 }
 
-/** Rows the page body has to show; one at the very least, whatever the terminal's height. */
+/**
+ * Rows the list has to show when the description stays: the window's height less its chrome, one row at
+ * the very least. The list gives up its rows down to that one before the description does (B11).
+ */
 export const bodyHeight = (model: Model, height: number = model.height): number =>
 	Math.max(1, height - chromeHeight(model));

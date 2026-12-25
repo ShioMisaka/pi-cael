@@ -328,6 +328,17 @@ export const env = (keys: KeyNames = fakeKeys(), lang: Lang = "en"): Env => ({ l
 export const press = (model: Model, data: string, e: Env = env()): Result => update(model, data, e);
 export const plain = (line: readonly Span[]): string => line.map((span) => span.text).join("");
 export const texts = (lines: readonly (readonly Span[])[]): string[] => lines.map(plain);
+
+/**
+ * A window line as the terminal shows it inside the box: the side borders off, the trailing blanks gone.
+ * The top and bottom borders have no sides, so they only lose their blanks.
+ */
+export const inner = (line: readonly Span[]): string => {
+	const text = plain(line);
+	const walled = text.startsWith("│") && text.endsWith("│");
+	return (walled ? text.slice(1, -1) : text).trimEnd();
+};
+export const inners = (lines: readonly (readonly Span[])[]): string[] => lines.map(inner);
 export const start = (options?: SampleOptions, args = "", welcomeShown = true): Model =>
 	init(sampleData(options), args, "en", welcomeShown);
 
@@ -381,7 +392,8 @@ export async function panelRig(
 	Object.assign(rig.ctx.ui, {
 		custom: (factory: (...args: unknown[]) => unknown, customOptions: unknown) => {
 			overlays.push({ options: customOptions });
-			const tui = { terminal: { rows: 24 }, requestRender: () => {} };
+			// A 100-column terminal: wider than the window, so the window opens at its own full width.
+			const tui = { terminal: { rows: 24, columns: 100 }, requestRender: () => {} };
 			// The manager stand-in answers getKeys with the ids the fake names came from, as pi's would.
 			const manager = {
 				matches: (data: string, keybinding: Keybinding) => keys.matches(data, keybinding),

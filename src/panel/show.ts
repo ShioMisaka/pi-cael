@@ -26,6 +26,7 @@ import { msgPanel } from "./messages.ts";
 import { init, type Port, reloadCount } from "./model.ts";
 import type { OpResult, PiBinary, PluginOp } from "./ops.ts";
 import { panelEntry } from "./pages/about.ts";
+import { windowOverlay } from "./ui/box.ts";
 import { painterOf } from "./ui/paint.ts";
 
 /** What the feature keeps across openings and hands each one: the welcome marker, the pi binary and the plugin operations. */
@@ -54,12 +55,6 @@ export type Show = (
 export interface PanelUi {
 	readonly show: Show;
 }
-
-/** The overlay's full-screen form: anchored top-left, the whole width and as tall as the terminal allows. */
-const OVERLAY = {
-	overlay: true,
-	overlayOptions: () => ({ anchor: "top-left", row: 0, col: 0, width: "100%", maxHeight: "100%" }) as const,
-} as const;
 
 async function requestAction(
 	bus: ReturnType<typeof busOf>,
@@ -143,13 +138,20 @@ export const show: Show = async (pi, ctx, args, deps, busy, session, round) => {
 		run: (op, source) => session.run(op, source),
 		cancelOp: () => session.cancelOp(),
 	};
+	// pi-tui evaluates the overlay's options once, right after the factory returned, and re-reads the same
+	// object every frame. So the width is read from the terminal inside the factory and stays fixed from
+	// then on: it follows a terminal that gets narrower, because pi-tui clamps it, and not one that gets
+	// wider. The height is simply however many lines the component renders.
+	let columns = 0;
+	const overlay = { overlay: true, overlayOptions: () => windowOverlay(columns) } as const;
 	try {
 		await ctx.ui.custom<undefined>((tui, theme, keybindings, finish) => {
 			done = finish;
+			columns = tui.terminal.columns;
 			const env: Env = { lang: model.lang, keys: keyNamesOf(keybindings) };
 			component = panelComponent(model, { tui, theme: painterOf(theme), done: close }, env, port, deps.timers);
 			return component;
-		}, OVERLAY);
+		}, overlay);
 	} finally {
 		if (component?.model.page.kind !== "welcome") session.welcomeSeen = true;
 		component?.dispose();

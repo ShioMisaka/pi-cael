@@ -2,20 +2,17 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { type Localized, pickText } from "../../core/index.ts";
 import { cursorOf } from "../keys.ts";
 import { msgPanel } from "../messages.ts";
-import { bodyHeight, type Entry, type Model } from "../model.ts";
+import type { Entry, Model } from "../model.ts";
 import { type Frame, type Mark, type Span, spans } from "../ui/paint.ts";
 import { compact, fit } from "../ui/text.ts";
 import { cursorRow, type HomeRow, homeRows, selectable, windowStart } from "./home.ts";
 
-export function homeView(model: Model, frame: Frame): readonly (readonly Span[])[] {
-	const rows = homeRows(model);
-	const cursor = rows.filter(selectable)[cursorOf(model)];
-	const body = bodyHeight(model, frame.height);
-	const start = windowStart(cursor === undefined ? -1 : rows.indexOf(cursor), rows.length, body);
-	const blank = " ".repeat(frame.width);
-	const lines = rows.slice(start, start + body).map((row) => rowLine(model, row, row === cursor, frame));
-	while (lines.length < body) lines.push([{ text: blank }]);
-	return lines;
+/** The home list in a window of `rows` lines that keeps the cursor's row in sight; no blank line is added past the last row. */
+export function homeView(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[] {
+	const list = homeRows(model);
+	const cursor = list.filter(selectable)[cursorOf(model)];
+	const start = windowStart(cursor === undefined ? -1 : list.indexOf(cursor), list.length, rows);
+	return list.slice(start, start + rows).map((row) => rowLine(model, row, row === cursor, frame));
 }
 
 function rowLine(model: Model, row: HomeRow, selected: boolean, frame: Frame): readonly Span[] {
@@ -34,7 +31,8 @@ function rowLine(model: Model, row: HomeRow, selected: boolean, frame: Frame): r
 	}
 	if (row.kind === "about") {
 		const tail = `cael ${model.data.caelVersion} ›`;
-		return arrow(fit(fit(`  ${t(msgPanel.about)}`, width - visibleWidth(tail) - 1) + tail, width));
+		// The arrow goes in the last column, where every other row's is and where the cursor marker looks for it.
+		return arrow(fit(fit(`  ${t(msgPanel.about)}`, width - visibleWidth(tail)) + tail, width));
 	}
 	const { entry } = row;
 	const silent = entry.status === "silent";

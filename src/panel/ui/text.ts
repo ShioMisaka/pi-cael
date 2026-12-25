@@ -4,16 +4,27 @@ import type { Frame } from "./paint.ts";
 /** `text` cut to `width` display columns and padded to exactly that width; a wide character counts as two. */
 export function fit(text: string, width: number, align: "left" | "right" = "left"): string {
 	const room = Math.max(0, width);
-	// A column slice, not a truncation: it leaves the text plain, and a wide character never loses half of itself.
-	const cut = sliceByColumn(text, 0, room);
+	// A column slice, not a truncation: it leaves the text plain. The slice is strict, so a wide character
+	// that straddles the cut is left out whole instead of pushing the line a column past the room — inside
+	// the window's borders that column would move the right wall out of line.
+	const cut = sliceByColumn(text, 0, room, true);
 	const pad = " ".repeat(Math.max(0, room - visibleWidth(cut)));
 	return align === "right" ? `${pad}${cut}` : `${cut}${pad}`;
 }
 
 export const rule = (width: number): string => "─".repeat(Math.max(0, width));
 
-/** The full layout starts at 80 columns; below it columns are dropped, and below 40 nothing fits. */
-export const compact = (frame: Pick<Frame, "width">): boolean => frame.width < 80;
+/** `text` on a line that starts two columns in, where every row of the list starts; cut to what fits. */
+export const inset = (text: string, width: number): string => fit(`  ${fit(text, Math.max(0, width - 2))}`, width);
+
+/** The full layout starts at 74 columns: a wide terminal's window is 76, with room to spare. Below it columns are dropped, and below {@link MIN_WIDTH} nothing fits. */
+export const FULL_LAYOUT_WIDTH = 74;
+
+/** Below this many columns nothing fits. A 40-column terminal leaves exactly this many between the window's borders. */
+export const MIN_WIDTH = 38;
+
+/** Whether the frame is too narrow for the full layout and shows the compact one instead. */
+export const compact = (frame: Pick<Frame, "width">): boolean => frame.width < FULL_LAYOUT_WIDTH;
 
 /**
  * Word-wraps `text` into at most `lines` rows of `width` columns. A word longer than the row is cut with an

@@ -1,57 +1,87 @@
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { type Localized, pickText } from "../core/index.ts";
-import { type Env, labelled, pageModule } from "./keys.ts";
+import { type Env, labelled, lineCount, pageModule } from "./keys.ts";
 import { msgPanel } from "./messages.ts";
-import { bodyHeight, type Model, pageEntry, reloadCount } from "./model.ts";
+import { type Model, pageEntry, reloadCount } from "./model.ts";
 import { versionLabel } from "./pages/home-view.ts";
 import { modesView } from "./pages/modes.ts";
+import { bottomBar, centred, titleBar, walled } from "./ui/box.ts";
 import type { Frame, Span } from "./ui/paint.ts";
-import { compact, fit, rule, wrap } from "./ui/text.ts";
+import { inset, MIN_WIDTH, rule, wrap } from "./ui/text.ts";
 
 const text = (message: Localized, frame: Frame): string => pickText(message, frame.lang);
 
+/** Lines of description under the list: a fixed count, so that moving the cursor never changes the window's height. */
+const DESCRIPTION = 2;
+
+/** The smallest frame that is still a window: two borders, one row of list, the rule and the hint. */
+const MIN_HEIGHT = 5;
+
+/** What each part of the window takes inside the frame's height, borders included. */
+interface Layout {
+	/** Rows of the list. */
+	readonly rows: number;
+	readonly legend: boolean;
+	/** Lines of the popup, or of the description when no popup is open. */
+	readonly tail: number;
+	readonly footer: boolean;
+}
+
 /**
- * The whole frame: title, the page's body, a rule, the legend where there is one, the description, the
- * hint and a footer — exactly the terminal's height. On a terminal shorter than that chrome the
- * description goes first, then the legend, then the footer; the title, one list row, the rule and the
- * hint always stay.
+ * How the frame's height is shared. The list is the first to give way, down to one row, while the
+ * description stays (B11); past that the description goes, then the legend, then the footer. A popup
+ * stands where the description was: the list shrinks around it, and only when one row is all that is
+ * left do its own lines go. The rule and the hint always stay.
+ */
+function layout(model: Model, frame: Frame, popup: number): Layout {
+	const legend = model.page.kind === "settings" || reloadCount(model) > 0;
+	const footer = model.page.kind === "settings";
+	// Two borders, the rule and the hint are always there; below the smallest frame pi-tui cuts the rest.
+	const rest = 2 + 1 + 1 + (legend ? 1 : 0) + (footer ? 1 : 0) + (popup > 0 ? popup : DESCRIPTION);
+	const height = Math.max(frame.height, MIN_HEIGHT);
+	const rows = Math.max(1, Math.min(lineCount(model), height - rest));
+	let over = rest + rows - height;
+	const kept = (lines: number): number => {
+		const lost = Math.min(lines, Math.max(0, over));
+		over -= lost;
+		return lines - lost;
+	};
+	const described = popup > 0 ? 0 : kept(DESCRIPTION);
+	const legendKept = legend && kept(1) === 1;
+	const footerKept = footer && kept(1) === 1;
+	const tail = popup > 0 ? kept(popup) : described;
+	return { rows, legend: legendKept, tail, footer: footerKept };
+}
+
+/**
+ * The whole window: a top border that carries the title, the page's list, a rule, the legend where there
+ * is one, the description or an open popup, the hint, a footer on a settings page, and a bottom border.
+ * It is exactly as tall as its content and never taller than the frame's height.
  */
 export function view(model: Model, frame: Frame): readonly (readonly Span[])[] {
-	if (frame.width < 40) return narrow(frame);
-	const page = pageModule(model.page.kind);
-	// An open mode — a choice, a typed value or a confirmation — takes the lower part of the body on any
-	// page, but never all of it: the list keeps one row.
-	const body = bodyHeight(model, frame.height);
-	const box = model.mode === undefined ? [] : modesView(model, frame).slice(0, Math.max(0, body - 1));
-	const lines: (readonly Span[])[] = [
-		title(model, frame),
-		...(page?.view(model, frame) ?? []).slice(0, body - box.length),
-		...box,
-	];
-	const legendLines = model.page.kind === "settings" || reloadCount(model) > 0 ? [legend(model, frame)] : [];
-	const footerLines = model.page.kind === "settings" ? [footer(model, frame)] : [];
-	const described = description(model, frame);
-	let over = lines.length + 2 + legendLines.length + described.length + footerLines.length - frame.height;
-	// Drops lines from the end of a part while any are over, and reports what is left to drop.
-	const trim = (part: (readonly Span[])[]): (readonly Span[])[] => {
-		const keep = part.slice(0, Math.max(0, part.length - over));
-		over -= part.length - keep.length;
-		return keep;
-	};
-	const keptDescription = trim(described);
-	const legends = trim(legendLines);
-	const footers = trim(footerLines);
-	return [
-		...lines,
-		[{ text: rule(frame.width), fg: "borderMuted" }],
-		...legends,
-		...keptDescription,
+	if (frame.width < MIN_WIDTH) return narrow(frame);
+	// An open popup — a choice, a typed value or a confirmation — takes the description's place on any page.
+	const popup = model.mode === undefined ? [] : modesView(model, frame);
+	const plan = layout(model, frame, popup.length);
+	const tail = popup.length > 0 ? popup.slice(0, plan.tail) : description(model, frame).slice(0, plan.tail);
+	const middle: (readonly Span[])[] = [
+		...(pageModule(model.page.kind)?.view(model, frame, plan.rows) ?? []),
+		[{ text: rule(frame.width) }],
+		...(plan.legend ? [legend(model, frame)] : []),
+		...tail,
 		hintLine(model, frame),
-		...footers,
+		...(plan.footer ? [footer(model, frame)] : []),
+	];
+	const title = titleText(model, frame);
+	return [
+		titleBar(title.left, title.right, frame.width),
+		...middle.map((line) => walled(line, frame.width)),
+		bottomBar(frame.width),
 	];
 }
 
-function title(model: Model, frame: Frame): Span[] {
+/** What the top border says: where the panel is on the left, the search or the scope on the right. */
+function titleText(model: Model, frame: Frame): { readonly left: string; readonly right: string } {
 	let left = "/cael";
 	let right = "";
 	if (model.page.kind === "home") {
@@ -69,31 +99,28 @@ function title(model: Model, frame: Frame): Span[] {
 	} else {
 		left = `/cael › ${text(msgPanel.welcome, frame)}`;
 	}
-	// The compact layout drops the right alignment: the right part simply follows the title and is cut.
-	const line = compact(frame)
-		? fit(`${left}  ${right}`, frame.width)
-		: fit(left, frame.width - visibleWidth(right)) + right;
-	return [{ text: line, bold: true }];
+	return { left, right };
 }
 
 /** The reload count in the accent while any is pending; on a settings page otherwise the marker's legend. */
 function legend(model: Model, frame: Frame): Span[] {
 	const pending = reloadCount(model);
-	if (pending > 0) return [{ text: fit(text(msgPanel.needReload(pending), frame), frame.width), fg: frame.accent }];
+	if (pending > 0) return [{ text: inset(text(msgPanel.needReload(pending), frame), frame.width), fg: frame.accent }];
 	const cursorOrigin = pageModule(model.page.kind)?.legend?.(model, frame);
 	const line = cursorOrigin ?? text(msgPanel.starDiffers, frame);
-	return [{ text: fit(line, frame.width), fg: "muted" }];
+	return [{ text: inset(line, frame.width), fg: "muted" }];
 }
 
 function description(model: Model, frame: Frame): Span[][] {
 	const texts = pageModule(model.page.kind)?.describe(model, frame) ?? [];
 	const lines: string[] = [];
+	// The two columns every row starts with are not the description's to use.
 	for (const message of texts) {
-		lines.push(...wrap(text(message, frame), frame.width, 2 - lines.length));
+		lines.push(...wrap(text(message, frame), frame.width - 2, 2 - lines.length));
 		if (lines.length >= 2) break;
 	}
-	while (lines.length < 2) lines.push("");
-	return lines.map((line) => [{ text: fit(line, frame.width) }]);
+	while (lines.length < DESCRIPTION) lines.push("");
+	return lines.map((line) => [{ text: inset(line, frame.width) }]);
 }
 
 /** The line of keys that apply now, each behind its name; an operation's hint replaces it until the next key. */
@@ -108,7 +135,7 @@ export function hintLine(model: Model, frame: Frame): readonly Span[] {
 			: "";
 		return [
 			{
-				text: fit(`${text(model.hint.text, frame)}${keys}`, frame.width),
+				text: inset(`${text(model.hint.text, frame)}${keys}`, frame.width),
 				fg: colours[model.hint.kind],
 				bold: model.hint.kind === "fail",
 			},
@@ -116,14 +143,14 @@ export function hintLine(model: Model, frame: Frame): readonly Span[] {
 	}
 	const env: Env = { lang: frame.lang, keys: frame.keys };
 	const parts = labelled(model, env).map((part) => part.text);
-	return [{ text: fit(hintText(parts, frame.width), frame.width), fg: "muted" }];
+	return [{ text: inset(hintText(parts, frame.width - 2), frame.width), fg: "muted" }];
 }
 
-/** The line under the hint on a settings page: the reset button and the file of the current scope. */
+/** The line under the hint on a settings page: the file of the current scope. */
 function footer(model: Model, frame: Frame): Span[] {
 	// The reset button is the list's last row; the line under the hint only names the file of the current scope.
 	const files = `${text(msgPanel.files, frame)}: ${model.data.paths[model.scope]}`;
-	return [{ text: fit(files, frame.width), fg: "muted" }];
+	return [{ text: inset(files, frame.width), fg: "muted" }];
 }
 
 /**
@@ -142,12 +169,8 @@ export function hintText(parts: readonly string[], width: number): string {
 	return kept.join(" · ");
 }
 
-/** Below 40 columns nothing fits: every line is blank but a centred request for a wider terminal. */
+/** Below the minimum width nothing fits: a three-line window whose one line asks for a wider terminal. */
 export function narrow(frame: Frame): readonly (readonly Span[])[] {
-	const width = Math.max(0, frame.width);
-	const at = Math.floor(frame.height / 2);
-	const blank = " ".repeat(width);
-	return Array.from({ length: frame.height }, (_, index) =>
-		index === at ? [{ text: fit(text(msgPanel.tooNarrow, frame), width), fg: "warning" }] : [{ text: blank }],
-	);
+	const line: Span[] = [{ text: centred(text(msgPanel.tooNarrow, frame), frame.width) }];
+	return [titleBar("/cael", "", frame.width), walled(line, frame.width), bottomBar(frame.width)];
 }

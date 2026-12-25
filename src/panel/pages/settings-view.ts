@@ -2,7 +2,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { type Localized, localized, PROTOCOL_VERSION, pickText, type SettingDef } from "../../core/index.ts";
 import { cursorOf, lockedOn } from "../keys.ts";
 import { msgPanel } from "../messages.ts";
-import { bodyHeight, type Entry, type Model, pageEntry } from "../model.ts";
+import { type Entry, type Model, pageEntry } from "../model.ts";
 import { type Frame, type Mark, type Span, spans } from "../ui/paint.ts";
 import { compact, fit } from "../ui/text.ts";
 import { inScopeFile, scopeLabel } from "./edits.ts";
@@ -56,19 +56,15 @@ function rowLine(model: Model, entry: Entry, row: SettingsRow, selected: boolean
 	return spans(line, marks, base);
 }
 
-export function settingsView(model: Model, frame: Frame): readonly (readonly Span[])[] {
+/** The entry's rows in a window of `rows` lines that keeps the cursor's row in sight; no blank line is added past the last row. */
+export function settingsView(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[] {
 	const entry = pageEntry(model);
-	const body = bodyHeight(model, frame.height);
-	const blank: readonly Span[] = [{ text: " ".repeat(frame.width) }];
-	if (entry === undefined) return Array.from({ length: body }, () => blank);
-	const rows = settingsRows(model, entry);
-	const cursor = Math.min(cursorOf(model), Math.max(0, rows.length - 1));
-	const start = windowStart(cursor, rows.length, body);
-	const lines = rows
-		.slice(start, start + body)
-		.map((row, at) => rowLine(model, entry, row, start + at === cursor, frame));
-	while (lines.length < body) lines.push(blank);
-	return lines;
+	// A settings page without its entry has nothing to list; the window then holds only its chrome.
+	if (entry === undefined) return [];
+	const list = settingsRows(model, entry);
+	const cursor = Math.min(cursorOf(model), Math.max(0, list.length - 1));
+	const start = windowStart(cursor, list.length, rows);
+	return list.slice(start, start + rows).map((row, at) => rowLine(model, entry, row, start + at === cursor, frame));
 }
 
 /** The one notice a setting's description shows, the most important first (B4, B6). */

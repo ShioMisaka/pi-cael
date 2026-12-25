@@ -12,11 +12,15 @@ const at = (model: Model, downs: number): Model => {
 	for (let i = 0; i < downs; i += 1) current = pressWith(current, "\x1b[B", env()).model;
 	return current;
 };
+/** The about page's body, with room for every one of its lines. */
+const body = (model: Model): string[] => {
+	const page = pageModule("about")!;
+	return texts(page.view(model, frame(80), page.lines(model))).map((line) => line.trimEnd());
+};
 
 test("about: the about page shows both versions, the protocol, both file paths and the trust state", () => {
 	const model = start();
-	const about = at(model, 0);
-	const lines = texts(pageModule("about")!.view(about, frame(80))).map((line) => line.trimEnd());
+	const lines = body(at(model, 0));
 	assert.equal(lines[0], `  Cael                  ${CAEL_VERSION}`);
 	assert.equal(lines[1], "  pi                    1.10.0");
 	assert.equal(lines[2], "  Protocol              1");
@@ -25,8 +29,7 @@ test("about: the about page shows both versions, the protocol, both file paths a
 	assert.equal(lines[5], "  Project trust         trusted");
 	assert.equal(lines[6], "  Language              en");
 	assert.match(lines[8] ?? "", /pi update git:github\.com\/ShioMisaka\/pi-cael$/);
-	const untrusted = at(start({ untrusted: true }), 0);
-	assert.match((texts(pageModule("about")!.view(untrusted, frame(80)))[4] ?? "").trimEnd(), /\(untrusted\)$/);
+	assert.match(body(at(start({ untrusted: true }), 0))[4] ?? "", /\(untrusted\)$/);
 });
 
 test("about: choosing a language writes cael.panel.language in the user scope and repaints at once", async () => {

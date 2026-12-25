@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hintLine, type Model, reloadCount, view } from "../../src/panel/index.ts";
-import { env, fakePort, frame, plain, press, run, start, texts } from "../support/panel.ts";
+import { env, fakePort, frame, inners, plain, press, run, start } from "../support/panel.ts";
 
 const leaves = { enabled: false, thinking: "low", model: "", systemPrompt: "" };
 const pending = { overrides: { enhance: { inUse: leaves, loaded: { ...leaves, enabled: true } } } };
@@ -11,7 +11,7 @@ const lines = (model: Model): string[] =>
 test("reload: the footer counts settings that need a reload and ctrl+l lists the consequences before reloading", async () => {
 	const model = start(pending);
 	assert.equal(reloadCount(model), 1);
-	const shown = texts(view(model, frame(80))).map((line) => line.trimEnd());
+	const shown = inners(view(model, frame(80))).map((line) => line.trim());
 	assert.ok(shown.includes("1 setting needs a reload"));
 	assert.match(plain(hintLine(model, frame(80))).trimEnd(), /ctrl\+l reload/);
 	const asked = press(model, "\x0c", env());

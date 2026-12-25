@@ -149,6 +149,7 @@ import { describe, homeView } from "./home-view.ts";
 registerPage("home", {
 	bindings: HOME,
 	rows: (model) => homeRows(model).filter(selectable).length,
+	lines: (model) => homeRows(model).length,
 	view: homeView,
 	describe,
 });

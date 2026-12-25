@@ -77,7 +77,7 @@ test("plugins: a plugin on another protocol version is read-only and says who to
 	assert.equal(press(newer, "\r", env()).tasks.length, 0);
 	assert.equal(press(newer, "\x12", env()).model.mode, undefined);
 	assert.match(describe(newer)[0] ?? "", /update Cael/);
-	assert.match(plain(hintLine(newer, frame(80))).trimEnd(), /^esc back/);
+	assert.match(plain(hintLine(newer, frame(80))).trim(), /^esc back/);
 	const older = start({ overrides: { statusBar: { protocol: 0 } } }, "statusBar");
 	assert.match(describe(older)[0] ?? "", /update it/);
 	assert.match(pluginLocked(row(older, "statusBar")!)?.en ?? "", /update it/);

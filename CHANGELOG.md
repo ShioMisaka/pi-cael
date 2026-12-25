@@ -11,6 +11,11 @@
 
 - `cael.display.tools` gains `all`, now the default, which covers every tool; `compact` keeps its meaning of pi's eight built-in tools only, and `off` still hands every row back.
 - The panel's UI loads the first time `/cael` runs instead of on every start, so a session that never opens the panel no longer pays for it and pi draws its first frame sooner — most of all on the first start after a reboot. The first `/cael` of a session opens as fast as any other. A UI that fails to load is one error notice suggesting `/reload`, and the next `/cael` tries again.
+- The `/cael` panel opens as a bordered window in the middle of the terminal instead of covering all of it: 78 columns at most and exactly as tall as its content, growing downwards when a page, a description or an open choice list needs more, with pi's conversation still visible around it. The title sits in the window's top border, and a choice list, a typed value or a confirmation takes the description's place instead of squeezing the list. The window's width is fixed when the panel opens, so a terminal widened while the panel is open is followed only after reopening it.
+
+### Fixed
+
+- On the panel's home page the About row's `›` sits in the last column like every other row's and takes the cursor's colour, and on the About page the two commands start where the facts do.
 
 ### Internal
 

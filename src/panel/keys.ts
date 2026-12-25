@@ -38,11 +38,15 @@ export interface Result {
 	readonly tasks: readonly Task[];
 }
 
-/** What a page registers: its bindings, its row count, its body and the text its description area shows. */
+/** What a page registers: its bindings, how many rows the cursor may reach and how many lines that takes, its body and the text its description area shows. */
 export interface PageModule {
 	readonly bindings: readonly Binding[];
+	/** Rows the cursor may reach: a group heading or a line of plain text is drawn but never selected. */
 	rows(model: Model): number;
-	view(model: Model, frame: Frame): readonly (readonly Span[])[];
+	/** Lines the body draws, headings and plain text included; the window is laid out around this count. */
+	lines(model: Model): number;
+	/** The page's body: at most `rows` lines with the cursor's row among them, and never padded past its last row. */
+	view(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[];
 	describe(model: Model, frame: Frame): readonly Localized[];
 	/** The legend line while the cursor is on a row with something to explain; absent when there is nothing. */
 	legend?(model: Model, frame: Frame): string | undefined;
@@ -64,6 +68,8 @@ export const registerMode = (bindings: readonly Binding[]): void => {
 
 export const pageModule = (kind: Page["kind"]): PageModule | undefined => pages.get(kind);
 export const rowCount = (model: Model): number => pages.get(model.page.kind)?.rows(model) ?? 0;
+/** Lines the page's body draws, headings and plain text included; the window's height is shared around this count. */
+export const lineCount = (model: Model): number => pages.get(model.page.kind)?.lines(model) ?? 0;
 
 /** With a mode open only its keys act; otherwise the page's own bindings come before the global ones. */
 export function activeBindings(model: Model): readonly Binding[] {

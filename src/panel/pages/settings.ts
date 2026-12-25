@@ -169,6 +169,7 @@ const step = (model: Model, delta: number): Result => {
 registerPage("settings", {
 	bindings: SETTINGS,
 	rows: (model) => settingsRows(model, pageEntry(model)).length,
+	lines: (model) => settingsRows(model, pageEntry(model)).length,
 	view: settingsView,
 	describe,
 	legend: legendText,
