@@ -19,7 +19,7 @@ test("view: home renders the full layout at 76 columns and the compact one at 36
 		}
 	}
 	const wide = view(start(), frame(WIDE));
-	assert.match(texts(wide)[0] ?? "", /^┌─ \/cael ─+ Search: ______ ─┐$/);
+	assert.match(texts(wide)[0] ?? "", /^╭─ \/cael ─+ Search: ______ ─╮$/);
 	assert.match(inner(wide[3] ?? []), /^ {2}● Prompt enhance\s+enhance\s+on {10,}›$/);
 	assert.equal(
 		inners(wide).at(-3)?.trimStart(),
@@ -34,13 +34,13 @@ test("view: home renders the full layout at 76 columns and the compact one at 36
 
 test("view: the window is only as tall as its content, closed by a top border that carries the title and a bottom border", () => {
 	const lines = view(start(), frame(WIDE));
-	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
-	assert.equal(lines[0]?.[0]?.text, "┌─ ");
+	assert.match(texts(lines).at(-1) ?? "", /^╰─+╯$/);
+	assert.equal(lines[0]?.[0]?.text, "╭─ ");
 	assert.equal(lines[0]?.[0]?.fg, "border");
 	assert.equal(lines[0]?.[1]?.text, "/cael");
 	assert.equal(lines[0]?.[1]?.bold, true);
 	assert.equal(lines[0]?.[1]?.fg, undefined);
-	assert.equal(lines.at(-1)?.[0]?.text, `└${"─".repeat(WIDE + 2)}┘`);
+	assert.equal(lines.at(-1)?.[0]?.text, `╰${"─".repeat(WIDE + 2)}╯`);
 	assert.equal(lines.at(-1)?.[0]?.fg, "border");
 	// The list starts right under the border, and the rule, the two lines of description and the hint follow it.
 	assert.equal(inner(lines[1] ?? []), "");
@@ -91,7 +91,7 @@ test("view: a list taller than the window scrolls and keeps the cursor visible w
 	for (let i = 0; i < 8; i += 1) model = press(model, "\x1b[B").model;
 	const lines = view(model, frame(WIDE, { height: 10 }));
 	assert.equal(lines.length, 10);
-	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
+	assert.match(texts(lines).at(-1) ?? "", /^╰─+╯$/);
 	assert.equal(inner(lines.at(-2) ?? []), "");
 	assert.ok(inners(lines).some((line) => /● About|About {10,}cael/.test(line)));
 	assert.match(inners(lines).at(-3) ?? "", /q quit$/);
@@ -127,13 +127,13 @@ test("view: the settings page shows the entry's rows with value, source and defa
 	const lines = view(start({ user: { cael: { enhance: { thinking: "high" } } } }, "enhance"), frame(WIDE));
 	// The sample's table has four settings; the reset row makes a fifth.
 	assert.equal(lines.length, 15);
-	assert.match(texts(lines)[0] ?? "", /^┌─ \/cael › Prompt enhance ─+ Scope: \[User\] Project ─┐$/);
+	assert.match(texts(lines)[0] ?? "", /^╭─ \/cael › Prompt enhance ─+ Scope: \[User\] Project ─╮$/);
 	const shown = inners(lines);
 	assert.match(shown[2] ?? "", /^ {4}Enabled\s+on\s+default: on$/);
 	assert.match(shown[3] ?? "", /^ {2}\* Thinking depth\s+high\s+user\s+default: low$/);
 	assert.equal(shown[6], "  [Reset Prompt enhance in this scope]");
 	assert.equal(shown.at(-3)?.trimStart(), "Files: /cael-sample/user/settings.json");
-	assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
+	assert.match(texts(lines).at(-1) ?? "", /^╰─+╯$/);
 });
 
 test("view: the settings page renders 76 and 36 columns in both languages with aligned columns and a fixed description and hint", () => {
@@ -228,7 +228,7 @@ test("view: a mode box on a short terminal never pushes the frame past the windo
 			const shown = inners(lines);
 			assert.ok(shown.some((line) => line.includes("Reload pi now?")));
 			assert.match(shown.find((line) => /enter yes/.test(line)) ?? "", /enter yes/);
-			assert.match(texts(lines).at(-1) ?? "", /^└─+┘$/);
+			assert.match(texts(lines).at(-1) ?? "", /^╰─+╯$/);
 		}
 	}
 });

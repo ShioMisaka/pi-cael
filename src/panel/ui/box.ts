@@ -53,16 +53,16 @@ export function titleBar(title: string, right: string, width: number): readonly 
 	// The right part costs its text and three more columns: a space on each side and the dash before the corner.
 	const gap = room - (right === "" ? 0 : visibleWidth(right) + 3);
 	if (gap >= 0) {
-		const corner: Span = { text: "┐", fg: BORDER };
+		const corner: Span = { text: "╮", fg: BORDER };
 		if (right === "")
 			return [
-				{ text: "┌─ ", fg: BORDER },
+				{ text: "╭─ ", fg: BORDER },
 				{ text: title, bold: true },
 				{ text: ` ${"─".repeat(gap)}`, fg: BORDER },
 				corner,
 			];
 		return [
-			{ text: "┌─ ", fg: BORDER },
+			{ text: "╭─ ", fg: BORDER },
 			{ text: title, bold: true },
 			{ text: ` ${"─".repeat(gap)} `, fg: BORDER },
 			{ text: right, bold: true },
@@ -73,15 +73,15 @@ export function titleBar(title: string, right: string, width: number): readonly 
 	const shown = visibleWidth(title) > width - 3 ? fit(title, Math.max(0, width - 3)) : title;
 	const rest = Math.max(0, width - 2 - visibleWidth(shown.trimEnd()));
 	return [
-		{ text: "┌─ ", fg: BORDER },
+		{ text: "╭─ ", fg: BORDER },
 		{ text: shown, bold: true },
 		{ text: fit(`  ${right}`, rest), bold: true },
-		{ text: "┐", fg: BORDER },
+		{ text: "╮", fg: BORDER },
 	];
 }
 
 export const bottomBar = (width: number): readonly Span[] => [
-	{ text: `└${"─".repeat(Math.max(0, width))}┘`, fg: BORDER },
+	{ text: `╰${"─".repeat(Math.max(0, width))}╯`, fg: BORDER },
 ];
 
 /**
