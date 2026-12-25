@@ -25,7 +25,9 @@ Requirements: pi 1.10.0 or newer, Node 22.19 or newer, `git` on `PATH` for the i
 | The panel | Every setting of every entry, search, scopes, resets, plugin operations | `/cael`, `/cael <id>` |
 | Status bar (`statusBar`, a plugin) | Pi's three-row status bar with the tokens-per-second meter | `/cael:status-bar` |
 
-Every entry can be switched off from the panel with `Space`, at once. The only exceptions are commands and shortcuts: pi has no way to unregister them, so they leave pi's lists at the next reload, and the panel says so when it matters.
+Every entry can be switched off from the panel at once, with `Enter` on its row. The only exceptions are commands and shortcuts: pi has no way to unregister them, so they leave pi's lists at the next reload, and the panel says so when it matters.
+
+The panel opens as a bordered window in the middle of the terminal, as wide as its content needs and exactly as tall, and takes vim-style keys: `j` and `k` move, `gg` and `G` jump to the first and the last row, `l` enters a row or starts editing a setting, `h` goes back, `q` closes the panel, and `/` searches — typing by itself does not. `Enter` switches a component or a boolean setting where there is a switch and otherwise opens, edits or runs; `x` resets the setting under the cursor, `Tab` changes the scope and `Ctrl+L` reloads. The arrow keys and `Esc` do what they always did; the hint line names the keys above.
 
 ## Settings
 
