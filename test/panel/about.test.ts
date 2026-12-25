@@ -15,7 +15,7 @@ const at = (model: Model, downs: number): Model => {
 /** The about page's body, with room for every one of its lines. */
 const body = (model: Model): string[] => {
 	const page = pageModule("about")!;
-	return texts(page.view(model, frame(80), page.lines(model))).map((line) => line.trimEnd());
+	return texts(page.view(model, frame(80), page.lines(model, frame(80)))).map((line) => line.trimEnd());
 };
 
 test("about: the about page shows both versions, the protocol, both file paths and the trust state", () => {

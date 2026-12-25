@@ -17,6 +17,7 @@
 ### Fixed
 
 - On the panel's home page the About row's `›` sits in the last column like every other row's and takes the cursor's colour, and on the About page the two commands start where the facts do.
+- The one-time welcome page wraps its long lines to the window instead of cutting them, says Enter where it still said Space, and its hint line names only the any key that leaves it.
 
 ### Internal
 

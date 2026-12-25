@@ -69,7 +69,7 @@ export interface PageModule {
 	/** Rows the cursor may reach: a group heading or a line of plain text is drawn but never selected. */
 	rows(model: Model): number;
 	/** Lines the body draws, headings and plain text included; the window is laid out around this count. */
-	lines(model: Model): number;
+	lines(model: Model, frame: Frame): number;
 	/** The page's body: at most `rows` lines with the cursor's row among them, and never padded past its last row. */
 	view(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[];
 	describe(model: Model, frame: Frame): readonly Localized[];
@@ -94,7 +94,7 @@ export const registerMode = (bindings: readonly Binding[]): void => {
 export const pageModule = (kind: Page["kind"]): PageModule | undefined => pages.get(kind);
 export const rowCount = (model: Model): number => pages.get(model.page.kind)?.rows(model) ?? 0;
 /** Lines the page's body draws, headings and plain text included; the window's height is shared around this count. */
-export const lineCount = (model: Model): number => pages.get(model.page.kind)?.lines(model) ?? 0;
+export const lineCount = (model: Model, frame: Frame): number => pages.get(model.page.kind)?.lines(model, frame) ?? 0;
 
 /** With a mode open only its keys act; otherwise the page's own bindings come before the global ones. */
 export function activeBindings(model: Model): readonly Binding[] {
@@ -103,7 +103,10 @@ export function activeBindings(model: Model): readonly Binding[] {
 	if (model.working) return WORKING;
 	if (lockedOn(model)) return LEAVING;
 	if (model.mode !== undefined) return modeBindings;
-	return [...(pages.get(model.page.kind)?.bindings ?? []), ...GLOBAL];
+	const own = pages.get(model.page.kind)?.bindings ?? [];
+	// A page where any key acts — the welcome — leaves nothing to the global keys: they could never fire behind
+	// it, so the hint line must not name them.
+	return own.some((binding) => binding.key === "any") ? own : [...own, ...GLOBAL];
 }
 
 /** An entry that speaks another protocol version: its page shows what it has and edits nothing. */

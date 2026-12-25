@@ -14,7 +14,7 @@ import { msgPanel } from "../messages.ts";
 import type { Entry, Model, Port, Task } from "../model.ts";
 import { PANEL_TABLE } from "../settings.ts";
 import { type Frame, type Span, spans } from "../ui/paint.ts";
-import { fit } from "../ui/text.ts";
+import { fit, flow, inset } from "../ui/text.ts";
 import { windowStart } from "./home.ts";
 
 const CAEL_SOURCE = "git:github.com/ShioMisaka/pi-cael";
@@ -154,11 +154,23 @@ export function welcomeRows(model: Model): readonly Localized[] {
 	];
 }
 
+/**
+ * The welcome's lines in the frame's language, each wrapped to what a row of the list has: the window is
+ * as tall as they are, so nothing is cut. A blank row stays one blank line.
+ */
+function welcomeLines(model: Model, frame: Frame): readonly string[] {
+	return welcomeRows(model).flatMap((row) => {
+		const line = pickText(row, frame.lang);
+		// The two columns every row starts with are not the text's to use.
+		return line === "" ? [""] : flow(line, frame.width - 2);
+	});
+}
+
 /** The welcome's lines, as many as the window has room for; no blank line is added past the last one. */
 export function welcomeView(model: Model, frame: Frame, rows: number): readonly (readonly Span[])[] {
-	return welcomeRows(model)
+	return welcomeLines(model, frame)
 		.slice(0, rows)
-		.map((message) => [{ text: fit(`  ${pickText(message, frame.lang)}`, frame.width) }]);
+		.map((line) => [{ text: inset(line, frame.width) }]);
 }
 
 /** Any key leaves the welcome for the page it covers and marks it as seen, once (B18). */
@@ -182,7 +194,7 @@ export const WELCOME: readonly Binding[] = [{ key: "any", label: msgPanel.anyKey
 registerPage("welcome", {
 	bindings: WELCOME,
 	rows: () => 0,
-	lines: (model) => welcomeRows(model).length,
+	lines: (model, frame) => welcomeLines(model, frame).length,
 	view: welcomeView,
 	describe: () => [msgPanel.welcomeOnce],
 });

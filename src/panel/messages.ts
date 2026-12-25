@@ -224,8 +224,8 @@ export const msgPanel = {
 	),
 	anyKey: localized("any key", "任意键"),
 	welcomeComponents: localized(
-		"It brings these components, each switched on or off from this panel with Space:",
-		"它带来这些组件，都可以在本面板里用空格开关：",
+		"It brings these components, each switched on or off from this panel with Enter:",
+		"它带来这些组件，都可以在本面板里用回车开关：",
 	),
 	welcomeHow: localized(
 		"j and k move, l opens an entry, Enter switches it, / searches, Tab changes the scope, h goes back and q closes.",

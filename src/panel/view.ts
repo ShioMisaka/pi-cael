@@ -39,7 +39,7 @@ function layout(model: Model, frame: Frame, popup: number): Layout {
 	// Two borders, the rule and the hint are always there; below the smallest frame pi-tui cuts the rest.
 	const rest = 2 + 2 + 1 + 1 + (legend ? 1 : 0) + (footer ? 1 : 0) + (popup > 0 ? popup : DESCRIPTION);
 	const height = Math.max(frame.height, MIN_HEIGHT);
-	const rows = Math.max(1, Math.min(lineCount(model), height - rest));
+	const rows = Math.max(1, Math.min(lineCount(model, frame), height - rest));
 	let over = rest + rows - height;
 	const kept = (lines: number): number => {
 		const lost = Math.min(lines, Math.max(0, over));

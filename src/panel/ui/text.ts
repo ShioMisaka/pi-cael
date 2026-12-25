@@ -27,6 +27,42 @@ export const MIN_WIDTH = 36;
 export const compact = (frame: Pick<Frame, "width">): boolean => frame.width < FULL_LAYOUT_WIDTH;
 
 /**
+ * `text` wrapped to `width` columns on as many lines as it takes. A run without spaces that is longer
+ * than a line — a Chinese sentence breaks nowhere, as far as a split on whitespace can see — is cut where
+ * the line ends, a character at a time, instead of being lost.
+ */
+export function flow(text: string, width: number): string[] {
+	const room = Math.max(1, width);
+	const out: string[] = [];
+	let current = "";
+	// A run of visible ASCII moves as one word; every other character, the space included, is a word of its
+	// own. A word too long for a line is cut into characters, so that it too breaks where the line ends.
+	const units = (
+		text
+			.replace(/\s+/g, " ")
+			.trim()
+			.match(/[\x21-\x7e]+|./gu) ?? []
+	).flatMap((unit) => (visibleWidth(unit) <= room ? [unit] : [...unit]));
+	for (let i = 0; i < units.length; i++) {
+		const unit = units[i] ?? "";
+		if (unit === " ") {
+			// A space only counts when something follows it on the same line; at a break it is dropped.
+			if (current === "" || units[i + 1] === undefined) continue;
+			if (visibleWidth(`${current} ${units[i + 1]}`) > room) continue;
+			current += " ";
+			continue;
+		}
+		if (current !== "" && visibleWidth(current + unit) > room) {
+			out.push(current);
+			current = "";
+		}
+		current += unit;
+	}
+	if (current !== "") out.push(current);
+	return out;
+}
+
+/**
  * Word-wraps `text` into at most `lines` rows of `width` columns. A word longer than the row is cut with an
  * ellipsis, and so is the last row when text is left over.
  */

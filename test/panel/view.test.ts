@@ -232,3 +232,28 @@ test("view: a mode box on a short terminal never pushes the frame past the windo
 		}
 	}
 });
+
+test("view: the welcome page wraps its long lines to the window instead of cutting them, in both languages and at both widths", () => {
+	for (const lang of ["en", "zh"] as const) {
+		const counts: number[] = [];
+		for (const width of [NARROW, WIDE]) {
+			// A tall terminal: a short one scrolls the list like any other page's.
+			const lines = view(start(undefined, "", false), frame(width, { lang, height: 80 }));
+			// Past the blank under the title, the body ends at the rule above the description, the hint and the blank.
+			const body = inners(lines).slice(2, -5);
+			// Joined with the line breaks gone: a Chinese sentence breaks between any two characters.
+			const said = body.join("").replace(/\s+/g, "");
+			assert.ok(said.includes(lang === "en" ? "hgoesbackandqcloses." : "q\u5173\u95ed\u3002"), said);
+			assert.ok(!said.includes("\u2026"), said);
+			for (const line of lines) assert.equal(visibleWidth(plain(line)), width + 4);
+			assert.equal(
+				lines.length,
+				body.length + 7,
+				"title, two blanks, rule, two lines of description, hint, bottom border",
+			);
+			counts.push(body.length);
+		}
+		// The same text takes more lines on a narrow terminal, and the window is as tall as that.
+		assert.ok((counts[0] ?? 0) > (counts[1] ?? 0), `${lang}: ${counts.join(" then ")}`);
+	}
+});
