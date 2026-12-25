@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - Every tool call renders as one compact row, MCP servers and other extensions included, with the same mark, pill, subject and outcome as pi's built-in tools: the kind's Nerd Font glyph in its own colour on a pill tinted the same hue, `@server` for an MCP tool, the call's leading argument with the rest as `key=value`, and the result's size in characters. Expanding a row still shows the tool's own full rendering.
